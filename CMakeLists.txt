@@ -92,14 +92,12 @@ endmacro()
 set_tracked_cache_version(DISCUSY_USYLIBPP_VERSION "main" "Version (git tag/branch) to use for usylibpp")
 set_tracked_cache_version(DISCUSY_ZSTD_VERSION "1.6.0" "Version (git tag/branch) to use for zstd - without the leading v")
 set_tracked_cache_version(DISCUSY_BOOST_VERSION "boost-1.92.0" "Version (git tag/branch) to use for boost")
-set_tracked_cache_version(DISCUSY_GLAZE_VERSION "v9.1.0" "Version (git tag/branch) to use for glaze")
 set_tracked_cache_version(DISCUSY_OPENSSL_VERSION "4.0.1" "Version (git tag/branch) to use for openssl (UNUSED FOR NOW)")
 set_tracked_cache_version(DISCUSY_LIBSODIUM_VERSION "1.0.22-RELEASE" "Version (git tag/branch) to use for libsodium")
 set_tracked_cache_version(DISCUSY_NLOHMANN_JSON_VERSION "v3.12.0" "Version (git tag/branch) to use for nlohmann json")
 set_tracked_cache_version(DISCUSY_MLSPP_VERSION "fc724c3100ce3b5d8565dbd6d93648a440991a8c" "Version (git tag/branch) to use for mlspp")
 set_tracked_cache_version(DISCUSY_LIBDAVE_VERSION "v1.3.0/cpp" "Version (git tag/branch) to use for libdave")
 set_tracked_cache_version(DISCUSY_OPUS_VERSION "v1.6.1" "Version (git tag/branch) to use for opus")
-set_tracked_cache_version(DISCUSY_MIMALLOC_VERSION "v3.7.2" "Version (git tag/branch) to use for mimalloc")
 set_tracked_cache_version(DISCUSY_CATCH2_VERSION "v3.16.1" "Version (git tag/branch) to use for Catch2")
 
 set(DISCUSY_EXTRA_BOOST_LIBS "" CACHE STRING "Additional Boost libraries to include")
@@ -133,7 +131,6 @@ endif()
 message(STATUS "[${PROJECT_NAME}] Using usylibpp version: ${DISCUSY_USYLIBPP_VERSION} (DISCUSY_USYLIBPP_VERSION)")
 message(STATUS "[${PROJECT_NAME}] Using zstd version: v${DISCUSY_ZSTD_VERSION} (DISCUSY_ZSTD_VERSION)")
 message(STATUS "[${PROJECT_NAME}] Using boost version: ${DISCUSY_BOOST_VERSION} (DISCUSY_BOOST_VERSION)")
-message(STATUS "[${PROJECT_NAME}] Using glaze version: ${DISCUSY_GLAZE_VERSION} (DISCUSY_GLAZE_VERSION)")
 message(STATUS "[${PROJECT_NAME}] Build tests: ${DISCUSY_BUILD_TESTS} (DISCUSY_BUILD_TESTS)")
 message(STATUS "[${PROJECT_NAME}] Build examples: ${DISCUSY_BUILD_EXAMPLES} (DISCUSY_BUILD_EXAMPLES)")
 if(DISCUSY_BUILD_TESTS)
@@ -146,10 +143,6 @@ if(DISCUSY_ENABLE_VOICE)
     message(STATUS "[${PROJECT_NAME}] Using mlspp version: ${DISCUSY_MLSPP_VERSION} (DISCUSY_MLSPP_VERSION)")
     message(STATUS "[${PROJECT_NAME}] Using libdave version: ${DISCUSY_LIBDAVE_VERSION} (DISCUSY_LIBDAVE_VERSION)")
     message(STATUS "[${PROJECT_NAME}] Using opus version: ${DISCUSY_OPUS_VERSION} (DISCUSY_OPUS_VERSION)")
-endif()
-
-if(DISCUSY_USE_MIMALLOC)
-    message(STATUS "[${PROJECT_NAME}] Using mimalloc version: ${DISCUSY_MIMALLOC_VERSION} (DISCUSY_MIMALLOC_VERSION)")
 endif()
 
 if(DISCUSY_USE_STATIC_MSVCRT)
@@ -330,6 +323,12 @@ endif()
 if(NOT DEFINED USYLIBPP_ENABLE_LINUX)
     set(USYLIBPP_ENABLE_LINUX OFF CACHE BOOL "" FORCE)
 endif()
+set(USYLIBPP_ENABLE_GLAZE ON CACHE BOOL "" FORCE)
+if(DISCUSY_USE_MIMALLOC)
+    set(USYLIBPP_ENABLE_MIMALLOC ON CACHE BOOL "" FORCE)
+elseif(PROJECT_IS_TOP_LEVEL)
+    set(USYLIBPP_ENABLE_MIMALLOC OFF CACHE BOOL "" FORCE)
+endif()
 
 FetchContent_Declare(
     usylibpp
@@ -384,16 +383,6 @@ if(DISCUSY_EXTRA_BOOST_LIBS)
 endif()
 
 FetchContent_MakeAvailable(Boost)
-
-FetchContent_Declare(
-    glaze
-    GIT_REPOSITORY https://github.com/stephenberry/glaze.git
-    GIT_TAG "${DISCUSY_GLAZE_VERSION}"
-    GIT_SHALLOW TRUE
-    EXCLUDE_FROM_ALL
-    SYSTEM
-)
-FetchContent_MakeAvailable(glaze)
 
 target_link_libraries(${LIBRARY_NAME} ${DISCUSY_VISIBILITY}
     usylibpp::usylibpp
@@ -624,34 +613,6 @@ endif()
 if(DISCUSY_USE_MIMALLOC)
     target_compile_definitions(${LIBRARY_NAME} ${DISCUSY_VISIBILITY}
         DISCUSY_USE_MIMALLOC
-    )
-
-    if(WIN32)
-        if(NOT CMAKE_MSVC_RUNTIME_LIBRARY OR CMAKE_MSVC_RUNTIME_LIBRARY MATCHES "DLL")
-            message(WARNING "[${PROJECT_NAME}] mimalloc static overloading on Windows requires the static CRT runtime (/MT). Currently CMAKE_MSVC_RUNTIME_LIBRARY is '${CMAKE_MSVC_RUNTIME_LIBRARY}' (defaults to /MD). Set CMAKE_MSVC_RUNTIME_LIBRARY before fetching ${PROJECT_NAME} to 'MultiThreaded' or 'MultiThreaded$<$<CONFIG:Debug>:Debug>' to ensure mimalloc takes precedence over the CRT.")
-        endif()
-    endif()
-
-    set(MI_OVERRIDE ON CACHE BOOL "" FORCE)
-    set(MI_BUILD_OBJECT ON CACHE BOOL "" FORCE)
-    set(MI_BUILD_STATIC OFF CACHE BOOL "" FORCE)
-    set(MI_BUILD_SHARED OFF CACHE BOOL "" FORCE)
-    set(MI_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-
-    FetchContent_Declare(
-        mimalloc
-        GIT_REPOSITORY https://github.com/microsoft/mimalloc.git
-        GIT_TAG "${DISCUSY_MIMALLOC_VERSION}"
-        EXCLUDE_FROM_ALL
-        SYSTEM
-    )
-    FetchContent_MakeAvailable(mimalloc)
-
-    target_link_libraries(${LIBRARY_NAME} ${DISCUSY_VISIBILITY}
-        mimalloc-obj
-    )
-    target_sources(${LIBRARY_NAME} INTERFACE
-        $<TARGET_OBJECTS:mimalloc-obj>
     )
 endif()
 
