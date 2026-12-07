@@ -5043,6 +5043,7 @@ namespace message {
         opt<discusy::poll::poll> poll{};
         opt<discusy::message::message_call> call{};
         opt<discusy::message::shared_client_theme> shared_client_theme{};
+        opt<discusy::user::user> actor{};
 
         static message create(discusy::snowflake id_ = {}, discusy::snowflake channel_id_ = {}, discusy::user::user author_ = {}, std::string content_ = {}) {
             return message{
@@ -5175,11 +5176,13 @@ namespace message {
         decltype(auto) set_poll(this auto&& self, opt<discusy::poll::poll> poll_) { self.poll = std::move(poll_); return std::forward<decltype(self)>(self); }
         decltype(auto) set_call(this auto&& self, opt<discusy::message::message_call> call_) { self.call = std::move(call_); return std::forward<decltype(self)>(self); }
         decltype(auto) set_shared_client_theme(this auto&& self, opt<discusy::message::shared_client_theme> shared_client_theme_) { self.shared_client_theme = std::move(shared_client_theme_); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_actor(this auto&& self, opt<discusy::user::user> actor_) { self.actor = std::move(actor_); return std::forward<decltype(self)>(self); }
 
         discusy::bot* bot_ptr_{nullptr};
         void set_bot_void(this auto&& self, discusy::bot* b) noexcept {
             self.bot_ptr_ = b;
             self.author.set_bot_void(b);
+            if (self.actor) self.actor->set_bot_void(b);
             for (auto& m : self.mentions) m.set_bot_void(b);
             if (self.thread) self.thread->set_bot_void(b);
             if (self.referenced_message && *self.referenced_message) (*self.referenced_message)->set_bot_void(b);
