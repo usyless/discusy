@@ -344,11 +344,9 @@ public:
         const std::scoped_lock lock{encoder_mutex_};
         ok = encoder_.ctl(std::forward<Request>(request)...);
         }
-        #ifdef DISCUSY_LOGGING
         if (!ok) {
-            log("Failed to set opus {}", what);
+            DISCUSY_LOG_CTX(log::level::warn, log::category::voice, make_log_ctx(), "Failed to set opus {}", what);
         }
-        #endif
         return ok;
     }
 
@@ -561,14 +559,12 @@ public:
                                 }
                                 #ifdef DISCUSY_LOGGING
                                 catch (const std::exception& e) {
-                                    self->log("send_pcm_async exception: {}", e.what());
+                                    DISCUSY_LOG_CTX(log::level::error, log::category::voice, self->make_log_ctx(), "send_pcm_async exception: {}", e.what());
                                     ec = boost::asio::error::fault;
                                 }
                                 #endif
                                 catch (...) {
-                                    #ifdef DISCUSY_LOGGING
-                                    self->log("send_pcm_async unknown exception");
-                                    #endif
+                                    DISCUSY_LOG_CTX(log::level::error, log::category::voice, self->make_log_ctx(), "send_pcm_async unknown exception");
                                     ec = boost::asio::error::fault;
                                 }
                             }
@@ -670,9 +666,14 @@ public:
     friend class client;
 private:
     #ifdef DISCUSY_LOGGING
-    template <typename ...Args>
-    void log(const std::format_string<Args...>& s, Args&&... args) {
-        log::Logger{}("{}{}", ulp::str::concat_strings("[discusy voice conn ", discusy::number_str{channel_id_.load(std::memory_order_relaxed)}, "] "), std::format(s, std::forward<Args>(args)...));
+    [[nodiscard]] std::string make_log_ctx() const {
+        return ulp::str::concat_strings("voice ", discusy::number_str{channel_id_.load(std::memory_order_relaxed)});
+    }
+    template <typename... Args>
+    void log_cat(log::level lvl, log::category cat, std::format_string<Args...> s, Args&&... args) const noexcept {
+        try {
+            log::emit(lvl, cat, make_log_ctx(), s, std::forward<Args>(args)...);
+        } catch (...) {}
     }
     #endif
 
@@ -758,7 +759,7 @@ private:
     friend log::SelfLogger<connection>;
     log::SelfLogger<connection> json_logger{*this};
     #else
-    log::Logger json_logger{};
+    DISCUSY_NO_UNIQUE_ADDRESS log::Logger json_logger{};
     #endif
 
     rnd::Random64 rnd_{1};

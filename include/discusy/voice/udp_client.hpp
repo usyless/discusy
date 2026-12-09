@@ -164,9 +164,7 @@ public:
                     self.drain();
                 }
                 catch (...) { // NOLINT(bugprone-empty-catch)
-                    #ifdef DISCUSY_LOGGING
-                    self.log("send_audio_packet dispatch unknown exception");
-                    #endif
+                    DISCUSY_LOG(log::level::error, log::category::udp, "send_audio_packet dispatch unknown exception");
                 }
             });
             return true;
@@ -195,9 +193,7 @@ public:
                     self.drain();
                 }
                 catch (...) { // NOLINT(bugprone-empty-catch)
-                    #ifdef DISCUSY_LOGGING
-                    self.log("send_audio_packets dispatch unknown exception");
-                    #endif
+                    DISCUSY_LOG(log::level::error, log::category::udp, "send_audio_packets dispatch unknown exception");
                 }
             });
             return true;
@@ -369,13 +365,6 @@ private:
     idle_cb_t on_idle_;
     receive_cb_t receive_cb_;
 
-    #ifdef DISCUSY_LOGGING
-    template <typename ...Args>
-    void log(const std::format_string<Args...>& s, Args&&... args) {
-        log::Logger{}("[discusy udp client] {}", std::format(s, std::forward<Args>(args)...));
-    }
-    #endif
-
     [[nodiscard]] bool can_transmit() const noexcept {
         return !closed_ && armed_ && keyed_;
     }
@@ -407,9 +396,7 @@ private:
         if (ec) {
             socket_.close(ignored);
 
-            #ifdef DISCUSY_LOGGING
-            log("Failed to reopen the udp socket: {}", ec.message());
-            #endif
+            DISCUSY_LOG(log::level::error, log::category::udp, "Failed to reopen the udp socket: {}", ec.message());
         }
 
         socket_broken_ = !socket_.is_open();
@@ -427,18 +414,14 @@ private:
     template <typename F>
     void do_ip_discovery(const std::string& host, std::uint16_t port, std::uint32_t ssrc, F&& cb) {
         if (socket_broken_ || !socket_.is_open()) {
-            #ifdef DISCUSY_LOGGING
-            log("Skipping IP discovery: the udp socket could not be opened");
-            #endif
+            DISCUSY_LOG(log::level::warn, log::category::udp, "Skipping IP discovery: the udp socket could not be opened");
             return std::invoke(std::forward<F>(cb), std::string{}, std::uint16_t{0});
         }
 
         ssrc_ = ssrc;
         ssrc_net_order_ = to_network_order(ssrc);
 
-        #ifdef DISCUSY_LOGGING
-        log("Starting udp client to host and port: {}, {} (ssrc {})", host, port, ssrc);
-        #endif
+        DISCUSY_LOG(log::level::debug, log::category::udp, "Starting udp client to host and port: {}, {} (ssrc {})", host, port, ssrc);
 
         discovery_packet_.fill(0);
 
@@ -461,16 +444,12 @@ private:
                     if (self.closed_ || (self.session_ != session)) return;
 
                     if (error || results.empty()) {
-                        #ifdef DISCUSY_LOGGING
-                        self.log("Error during async resolve: {} ({})", error.message(), error.value());
-                        #endif
+                        DISCUSY_LOG(log::level::warn, log::category::udp, "Error during async resolve: {} ({})", error.message(), error.value());
                         return std::invoke(std::move(cb), std::string{}, std::uint16_t{0});
                     }
 
                     self.remote_endpoint_ = *results.begin();
-                    #ifdef DISCUSY_LOGGING
-                    self.log("Successfully resolved endpoint.");
-                    #endif
+                    DISCUSY_LOG(log::level::debug, log::category::udp, "Successfully resolved endpoint.");
 
                     self.socket_.async_send_to(
                         boost::asio::buffer(self.discovery_packet_), self.remote_endpoint_,
@@ -480,9 +459,7 @@ private:
                                 if (self.closed_ || (self.session_ != session)) return;
 
                                 if (error) {
-                                    #ifdef DISCUSY_LOGGING
-                                    self.log("Error sending IP discovery: {}", error.message());
-                                    #endif
+                                    DISCUSY_LOG(log::level::warn, log::category::udp, "Error sending IP discovery: {}", error.message());
                                     return std::invoke(std::move(cb), std::string{}, std::uint16_t{0});
                                 }
 
@@ -494,13 +471,11 @@ private:
                                             auto& self = *s;
                                             if (self.closed_ || (self.session_ != session)) return;
 
-                                            #ifdef DISCUSY_LOGGING
                                             if (error) {
-                                                self.log("Error during IP discovery receive: {} ({})", error.message(), error.value());
+                                                DISCUSY_LOG(log::level::warn, log::category::udp, "Error during IP discovery receive: {} ({})", error.message(), error.value());
                                             } else {
-                                                self.log("Received data from IP discovery: size {}", bytes_transferred);
+                                                DISCUSY_LOG(log::level::debug, log::category::udp, "Received data from IP discovery: size {}", bytes_transferred);
                                             }
-                                            #endif
 
                                             if (error || (bytes_transferred != 74) || (self.discovery_sender_ != self.remote_endpoint_)) {
                                                 return std::invoke(std::move(cb), std::string{}, std::uint16_t{0});
@@ -520,9 +495,7 @@ private:
                                             boost::system::error_code conn_ec;
                                             self.socket_.connect(self.remote_endpoint_, conn_ec);
                                             if (conn_ec) {
-                                                #ifdef DISCUSY_LOGGING
-                                                self.log("Failed to connect udp socket: {}", conn_ec.message());
-                                                #endif
+                                                DISCUSY_LOG(log::level::warn, log::category::udp, "Failed to connect udp socket: {}", conn_ec.message());
                                                 return std::invoke(std::move(cb), std::string{}, std::uint16_t{0});
                                             }
 
@@ -702,14 +675,10 @@ private:
             return;
         }
 
-        #ifdef DISCUSY_LOGGING
-        log("UDP receive error (continuing): {}", error.message());
-        #endif
+        DISCUSY_LOG(log::level::debug, log::category::udp, "UDP receive error (continuing): {}", error.message());
 
         if (++consecutive_recv_errors_ > MAX_CONSECUTIVE_RECV_ERRORS) {
-            #ifdef DISCUSY_LOGGING
-            log("UDP receive failing persistently, reporting it");
-            #endif
+            DISCUSY_LOG(log::level::error, log::category::udp, "UDP receive failing persistently, reporting it");
             consecutive_recv_errors_ = 0;
             return fail(error);
         }
@@ -808,10 +777,8 @@ private:
         stat_clock_resyncs_.fetch_add(1, std::memory_order_relaxed);
         stat_frames_skipped_.fetch_add(skipped, std::memory_order_relaxed);
 
-        #ifdef DISCUSY_LOGGING
-        log("Pacing fell {}ms behind, skipping {} frames of media time",
+        DISCUSY_LOG(log::level::warn, log::category::udp, "Pacing fell {}ms behind, skipping {} frames of media time",
             std::chrono::duration_cast<std::chrono::milliseconds>(late).count(), skipped);
-        #endif
     }
 
     bool transmit_current_packet() {
@@ -833,14 +800,10 @@ private:
 
         stat_send_errors_.fetch_add(1, std::memory_order_relaxed);
 
-        #ifdef DISCUSY_LOGGING
-        log("Failed to send RTP packet: {}", ec.message());
-        #endif
+        DISCUSY_LOG(log::level::debug, log::category::udp, "Failed to send RTP packet: {}", ec.message());
 
         if (++consecutive_send_errors_ > MAX_CONSECUTIVE_SEND_ERRORS) {
-            #ifdef DISCUSY_LOGGING
-            log("UDP sending failing persistently, reporting it");
-            #endif
+            DISCUSY_LOG(log::level::error, log::category::udp, "UDP sending failing persistently, reporting it");
             consecutive_send_errors_ = 0;
             fail(ec);
             return false;
@@ -868,16 +831,14 @@ private:
         }
         #ifdef DISCUSY_LOGGING
         catch (const std::exception& e) {
-            log("Exception in the pacing tick: {}, stopping this drain", e.what());
+            DISCUSY_LOG(log::level::error, log::category::udp, "Exception in the pacing tick: {}, stopping this drain", e.what());
             draining_ = false;
             drain_pending_ = false;
             has_prepared_packet_ = false;
         }
         #endif
         catch (...) {
-            #ifdef DISCUSY_LOGGING
-            log("Unknown exception in the pacing tick, stopping this drain");
-            #endif
+            DISCUSY_LOG(log::level::error, log::category::udp, "Unknown exception in the pacing tick, stopping this drain");
             draining_ = false;
             drain_pending_ = false;
             has_prepared_packet_ = false;
@@ -931,19 +892,15 @@ private:
                 return true;
             }
 
-            #ifdef DISCUSY_LOGGING
             if (not_ready_retries_ == (not_ready_hold_frames_.load(std::memory_order_relaxed) + 1)) {
-                log("No encryption key after {} frames, dropping audio until one arrives", not_ready_retries_ - 1);
+                DISCUSY_LOG(log::level::warn, log::category::udp, "No encryption key after {} frames, dropping audio until one arrives", not_ready_retries_ - 1);
             }
-            #endif
 
             no_key_drop = true;
         } else {
-            #ifdef DISCUSY_LOGGING
             if (not_ready_retries_ > not_ready_hold_frames_.load(std::memory_order_relaxed)) {
-                log("Encryption key available again after {} frames", not_ready_retries_);
+                DISCUSY_LOG(log::level::info, log::category::udp, "Encryption key available again after {} frames", not_ready_retries_);
             }
-            #endif
             not_ready_retries_ = 0;
         }
 

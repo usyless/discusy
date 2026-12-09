@@ -86,9 +86,7 @@ class rate_limiter {
             return !buckets_.contains(pair.second);
         });
 
-        #ifdef DISCUSY_LOGGING
-        log::Logger{}("Rate limit maps purged. Routes remaining: {}", route_to_bucket_.size());
-        #endif
+        DISCUSY_LOG(log::level::trace, log::category::rate_limit, "Rate limit maps purged. Routes remaining: {}", route_to_bucket_.size());
     }
 
 public:
@@ -170,9 +168,7 @@ public:
         }
 
         const double retry_sec = data.retry_after;
-        #ifdef DISCUSY_LOGGING
-        log::Logger{}("Rate limited for: {}s", retry_sec);
-        #endif
+        DISCUSY_LOG(log::level::warn, log::category::rate_limit, "Rate limited for: {}s", retry_sec);
 
         auto delay = seconds_to_ms(retry_sec);
         if (delay.count() <= 0) {

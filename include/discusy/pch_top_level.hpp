@@ -40,7 +40,6 @@
 
 #include <format> // IWYU pragma: keep
 #ifdef DISCUSY_LOGGING
-#include <print> // IWYU pragma: keep
 #include <cstdio> // IWYU pragma: keep
 #endif
 

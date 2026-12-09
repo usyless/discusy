@@ -57,15 +57,6 @@ GLZ_ALWAYS_INLINE void attach_bot(Obj& obj, bot* b) noexcept {
 
 namespace detail {
 
-#ifdef DISCUSY_LOGGING
-template <typename... Args>
-inline void callback_log_noexcept(const std::format_string<Args...>& fmt, Args&&... args) noexcept {
-    try {
-        log::Logger{}(fmt, std::forward<Args>(args)...);
-    } catch (...) {} // NOLINT(bugprone-empty-catch)
-}
-#endif
-
 struct callback_interface {
     boost::asio::any_io_executor ex;
     std::atomic<bool> unregistered{false};
@@ -458,13 +449,11 @@ class Callback : private detail::callback_base {
                 }
                 #ifdef DISCUSY_LOGGING
                 catch (const std::exception& e) {
-                    detail::callback_log_noexcept("When predicate exception: {}", e.what());
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "When predicate exception: {}", e.what());
                 }
                 #endif
                 catch (...) { // NOLINT(bugprone-empty-catch)
-                    #ifdef DISCUSY_LOGGING
-                    detail::callback_log_noexcept("When predicate unknown exception");
-                    #endif
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "When predicate unknown exception");
                 }
 
                 if (!matched) return false;
@@ -481,9 +470,7 @@ class Callback : private detail::callback_base {
             try {
                 copied_data.emplace(data);
             } catch (...) {
-                #ifdef DISCUSY_LOGGING
-                detail::callback_log_noexcept("When data copy exception");
-                #endif
+                DISCUSY_LOG(log::level::error, log::category::callbacks, "When data copy exception");
                 try {
                     boost::asio::dispatch(ex,
                         boost::asio::bind_allocator(alloc, [self = this->shared_from_this()] mutable {
@@ -491,9 +478,7 @@ class Callback : private detail::callback_base {
                         })
                     );
                 } catch (...) { // NOLINT(bugprone-empty-catch)
-                    #ifdef DISCUSY_LOGGING
-                    detail::callback_log_noexcept("When handler no_memory dispatch exception");
-                    #endif
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "When handler no_memory dispatch exception");
                 }
                 return true;
             }
@@ -506,9 +491,7 @@ class Callback : private detail::callback_base {
                 );
             } catch (...) {
                 if (!this->complete_entered.load(std::memory_order_acquire)) {
-                    #ifdef DISCUSY_LOGGING
-                    detail::callback_log_noexcept("When handler dispatch exception");
-                    #endif
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "When handler dispatch exception");
                     try {
                         boost::asio::dispatch(ex,
                             boost::asio::bind_allocator(alloc, [self = this->shared_from_this()] mutable {
@@ -516,12 +499,9 @@ class Callback : private detail::callback_base {
                             })
                         );
                     } catch (...) {} // NOLINT(bugprone-empty-catch)
+                } else {
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "When completion handler threw exception");
                 }
-                #ifdef DISCUSY_LOGGING
-                else {
-                    detail::callback_log_noexcept("When completion handler threw exception");
-                }
-                #endif
             }
             return true;
         }
@@ -548,9 +528,7 @@ class Callback : private detail::callback_base {
                     })
                 );
             } catch (...) { // NOLINT(bugprone-empty-catch)
-                #ifdef DISCUSY_LOGGING
-                detail::callback_log_noexcept("When on_callback_destroyed post exception");
-                #endif
+                DISCUSY_LOG(log::level::error, log::category::callbacks, "When on_callback_destroyed post exception");
             }
         }
     };
@@ -621,9 +599,7 @@ class Callback : private detail::callback_base {
                             })
                         );
                     } catch (...) { // NOLINT(bugprone-empty-catch)
-                        #ifdef DISCUSY_LOGGING
-                        detail::callback_log_noexcept("When cancellation post exception");
-                        #endif
+                        DISCUSY_LOG(log::level::error, log::category::callbacks, "When cancellation post exception");
                     }
                 });
             }
@@ -841,13 +817,11 @@ public:
         }
         #ifdef DISCUSY_LOGGING
         catch (const std::exception& e) {
-            log::Logger{}("Callback fire exception: {}", e.what());
+            DISCUSY_LOG(log::level::error, log::category::callbacks, "Callback fire exception: {}", e.what());
         }
         #endif
         catch (...) { // NOLINT(bugprone-empty-catch)
-            #ifdef DISCUSY_LOGGING
-            log::Logger{}("Callback fire unknown exception");
-            #endif
+            DISCUSY_LOG(log::level::error, log::category::callbacks, "Callback fire unknown exception");
         }
     }
 

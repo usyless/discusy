@@ -81,45 +81,33 @@ inline constexpr no_utf8_validation glz_opts_non_minified_error_missing{
 template <auto opts = glz_opts, typename T, typename F = log::Logger>
 requires ( log::IsLogger<F> )
 [[nodiscard]] inline bool parse_json(T& object, std::string& json, [[maybe_unused]] const F& logger = log::Logger{}) noexcept {
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::read<opts>(object, json)) {
-        logger("Json parsing failed: {}", glz::format_error(err, json));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: {}", glz::format_error(err, json));
         return true;
     }
     return false;
-    #else
-    return glz::read<opts>(object, json);
-    #endif
 }
 
 template <auto opts = glz_opts, typename T, typename F = log::Logger>
 requires ( log::IsLogger<F> )
 [[nodiscard]] inline bool parse_json(T& object, std::string& json, glz::context& ctx, [[maybe_unused]] const F& logger = log::Logger{}) noexcept {
     detail::reset_ctx(ctx);
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::read<opts>(object, json, ctx)) {
-        logger("Json parsing failed: {}", glz::format_error(err, json));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: {}", glz::format_error(err, json));
         return true;
     }
     return false;
-    #else
-    return glz::read<opts>(object, json, ctx);
-    #endif
 }
 
 // On true return: failure
 template <auto opts = glz_opts_not_null_term, typename T, typename F = log::Logger>
 requires ( log::IsLogger<F> )
 [[nodiscard]] inline bool parse_json_view(T& object, std::string_view json, [[maybe_unused]] const F& logger = log::Logger{}) noexcept {
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::read<opts>(object, json)) {
-        logger("Json parsing failed: {}", glz::format_error(err, json));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: {}", glz::format_error(err, json));
         return true;
     }
     return false;
-    #else
-    return glz::read<opts>(object, json);
-    #endif
 }
 
 // On true return: failure
@@ -127,30 +115,22 @@ template <auto opts = glz_opts_not_null_term, typename T, typename F = log::Logg
 requires ( log::IsLogger<F> )
 [[nodiscard]] inline bool parse_json_view(T& object, std::string_view json, glz::context& ctx, [[maybe_unused]] const F& logger = log::Logger{}) noexcept {
     detail::reset_ctx(ctx);
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::read<opts>(object, json, ctx)) {
-        logger("Json parsing failed: {}", glz::format_error(err, json));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: {}", glz::format_error(err, json));
         return true;
     }
     return false;
-    #else
-    return glz::read<opts>(object, json, ctx);
-    #endif
 }
 
 // On true return: failure
 template <auto opts = glz_opts, typename T, typename F = log::Logger>
 requires ( log::IsLogger<F> )
 [[nodiscard]] inline bool parse_json(T& object, glz::basic_istream_buffer<std::ifstream>& json, [[maybe_unused]] const F& logger = log::Logger{}) noexcept {
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::read<opts>(object, json)) {
-        logger("Json parsing failed: {}", glz::format_error(err));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: {}", glz::format_error(err));
         return true;
     }
     return false;
-    #else
-    return glz::read<opts>(object, json);
-    #endif
 }
 
 // On true return: failure
@@ -158,15 +138,11 @@ template <auto opts = glz_opts, typename T, typename F = log::Logger>
 requires ( log::IsLogger<F> )
 [[nodiscard]] inline bool parse_json(T& object, glz::basic_istream_buffer<std::ifstream>& json, glz::context& ctx, [[maybe_unused]] const F& logger = log::Logger{}) noexcept {
     detail::reset_ctx(ctx);
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::read<opts>(object, json, ctx)) {
-        logger("Json parsing failed: {}", glz::format_error(err));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: {}", glz::format_error(err));
         return true;
     }
     return false;
-    #else
-    return glz::read<opts>(object, json, ctx);
-    #endif
 }
 
 // On true return: failure
@@ -176,16 +152,10 @@ requires ( log::IsLogger<F> )
     auto& scratch = detail::tls_scratch;
     scratch.buffer.clear();
     detail::reset_ctx(scratch.ctx);
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::write<opts>(object, scratch.buffer, scratch.ctx)) {
-        logger("Json serialising failed: {}", glz::format_error(err, scratch.buffer));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json serialising failed: {}", glz::format_error(err, scratch.buffer));
         return true;
     }
-    #else
-    if (static_cast<bool>(glz::write<opts>(object, scratch.buffer, scratch.ctx))) {
-        return true;
-    }
-    #endif
     if (&json != &scratch.buffer) {
         json = scratch.buffer;
     }
@@ -199,16 +169,10 @@ requires ( log::IsLogger<F> )
     auto& scratch = detail::tls_scratch;
     scratch.buffer.clear();
     detail::reset_ctx(ctx);
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::write<opts>(object, scratch.buffer, ctx)) {
-        logger("Json serialising failed: {}", glz::format_error(err, scratch.buffer));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json serialising failed: {}", glz::format_error(err, scratch.buffer));
         return true;
     }
-    #else
-    if (static_cast<bool>(glz::write<opts>(object, scratch.buffer, ctx))) {
-        return true;
-    }
-    #endif
     if (&json != &scratch.buffer) {
         json = scratch.buffer;
     }
@@ -222,16 +186,10 @@ requires ( log::IsLogger<F> )
     auto& scratch = detail::tls_scratch;
     scratch.buffer.clear();
     detail::reset_ctx(scratch.ctx);
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::write<opts>(object, scratch.buffer, scratch.ctx)) {
-        logger("Json serialising failed: {}", glz::format_error(err, scratch.buffer));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json serialising failed: {}", glz::format_error(err, scratch.buffer));
         return std::nullopt;
     }
-    #else
-    if (static_cast<bool>(glz::write<opts>(object, scratch.buffer, scratch.ctx))) {
-        return std::nullopt;
-    }
-    #endif
     return std::string_view{scratch.buffer};
 }
 
@@ -241,9 +199,7 @@ requires ( log::IsLogger<F> )
 [[nodiscard]] inline bool parse_payload_base(recieve_event::payload_base& object, std::string_view json, [[maybe_unused]] const F& logger = log::Logger{}) noexcept {
     static constexpr auto t = "{\"t\":";
     if (!json.starts_with(t)) {
-        #ifdef DISCUSY_LOGGING
-        logger("Json parsing failed: does not start with \"t\" key");
-        #endif
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: does not start with \"t\" key");
         return true;
     }
     json = json.substr(ulp::str::strlen(t));
@@ -253,26 +209,20 @@ requires ( log::IsLogger<F> )
     } else {
         const auto next_apostrophe = json.find('"', 1);
         if (next_apostrophe == std::string_view::npos) [[unlikely]] {
-            #ifdef DISCUSY_LOGGING
-            logger("Json parsing failed: no ending apostrophe on \"t\"");
-            #endif
+            DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: no ending apostrophe on \"t\"");
             return true;
         }
         if (glz::read<glz_opts_not_null_term>(object.t, json.substr(0, next_apostrophe + 1))) [[unlikely]] {
             object.t.reset();
         } else if (!object.t) [[unlikely]] {
-            #ifdef DISCUSY_LOGGING
-            logger("Json parsing failed: t is nullopt when it shouldn't be");
-            #endif
+            DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: t is nullopt when it shouldn't be");
             return true;
         }
         json = json.substr(next_apostrophe + 1);
     }
     static constexpr auto s = ",\"s\":";
     if (!json.starts_with(s)) [[unlikely]] {
-        #ifdef DISCUSY_LOGGING
-        logger("Json parsing failed: no s key");
-        #endif
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: no s key");
         return true;
     }
     json = json.substr(ulp::str::strlen(s));
@@ -281,48 +231,36 @@ requires ( log::IsLogger<F> )
     } else {
         const auto next_comma = json.find(',');
         if (next_comma == std::string_view::npos) [[unlikely]] {
-            #ifdef DISCUSY_LOGGING
-            logger("Json parsing failed: no ending comma on \"s\"");
-            #endif
+            DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: no ending comma on \"s\"");
             return true;
         }
         object.s = ulp::str::to_number<std::int64_t>(json.substr(0, next_comma));
         if (!object.s) [[unlikely]] {
-            #ifdef DISCUSY_LOGGING
-            logger("Json parsing failed: s is nullopt when it shouldn't be");
-            #endif
+            DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: s is nullopt when it shouldn't be");
             return true;
         }
         json = json.substr(next_comma);
     }
     static constexpr auto op = ",\"op\":";
     if (!json.starts_with(op)) [[unlikely]] {
-        #ifdef DISCUSY_LOGGING
-        logger("Json parsing failed: no op key");
-        #endif
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: no op key");
         return true;
     }
     json = json.substr(ulp::str::strlen(op));
     const auto next_comma = json.find(',');
     if (next_comma == std::string_view::npos) [[unlikely]] {
-        #ifdef DISCUSY_LOGGING
-        logger("Json parsing failed: no ending comma on \"op\"");
-        #endif
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: no ending comma on \"op\"");
         return true;
     }
     const auto op_val = ulp::str::to_number<decltype(+object.op)>(json.substr(0, next_comma));
     if (!op_val) [[unlikely]] {
-        #ifdef DISCUSY_LOGGING
-        logger("Json parsing failed: failed to parse value for \"op\"");
-        #endif
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: failed to parse value for \"op\"");
         return true;
     }
     object.op = static_cast<Opcode>(*op_val);
     json = json.substr(next_comma);
     if (!json.starts_with(",\"d\":")) [[unlikely]] {
-        #ifdef DISCUSY_LOGGING
-        logger("Json parsing failed: no \"d\" key");
-        #endif
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::json, "Json parsing failed: no \"d\" key");
         return true;
     }
     return false;

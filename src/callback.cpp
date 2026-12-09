@@ -355,13 +355,11 @@ void callback_base::fire_sync_internal(
                 }
                 #ifdef DISCUSY_LOGGING
                 catch (const std::exception& e) {
-                    log::Logger{}("System callback handler exception: {}", e.what());
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "System callback handler exception: {}", e.what());
                 }
                 #endif
                 catch (...) { // NOLINT(bugprone-empty-catch)
-                    #ifdef DISCUSY_LOGGING
-                    log::Logger{}("System callback handler unknown exception");
-                    #endif
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "System callback handler unknown exception");
                 }
             }
         }
@@ -381,13 +379,11 @@ void callback_base::fire_sync_internal(
                 }
                 #ifdef DISCUSY_LOGGING
                 catch (const std::exception& e) {
-                    log::Logger{}("User callback handler exception: {}", e.what());
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "User callback handler exception: {}", e.what());
                 }
                 #endif
                 catch (...) { // NOLINT(bugprone-empty-catch)
-                    #ifdef DISCUSY_LOGGING
-                    log::Logger{}("User callback handler unknown exception");
-                    #endif
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "User callback handler unknown exception");
                 }
             }
         }
@@ -426,13 +422,11 @@ coro::awaitable<void> callback_base::fire_async_internal(
                 }
                 #ifdef DISCUSY_LOGGING
                 catch (const std::exception& e) {
-                    log::Logger{}("System callback handler exception: {}", e.what());
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "System callback handler exception: {}", e.what());
                 }
                 #endif
                 catch (...) { // NOLINT(bugprone-empty-catch)
-                    #ifdef DISCUSY_LOGGING
-                    log::Logger{}("System callback handler unknown exception");
-                    #endif
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "System callback handler unknown exception");
                 }
             }
         }
@@ -467,13 +461,11 @@ coro::awaitable<void> callback_base::fire_async_internal(
                 }
                 #ifdef DISCUSY_LOGGING
                 catch (const std::exception& e) {
-                    log::Logger{}("User callback handler exception: {}", e.what());
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "User callback handler exception: {}", e.what());
                 }
                 #endif
                 catch (...) { // NOLINT(bugprone-empty-catch)
-                    #ifdef DISCUSY_LOGGING
-                    log::Logger{}("User callback handler unknown exception");
-                    #endif
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "User callback handler unknown exception");
                 }
             }
         }
@@ -523,13 +515,11 @@ void callback_base::fire_payload_erased(
     }
     #ifdef DISCUSY_LOGGING
     catch (const std::exception& e) {
-        log::Logger{}("Callback fire_payload exception: {}", e.what());
+        DISCUSY_LOG(log::level::error, log::category::callbacks, "Callback fire_payload exception: {}", e.what());
     }
     #endif
     catch (...) { // NOLINT(bugprone-empty-catch)
-        #ifdef DISCUSY_LOGGING
-        log::Logger{}("Callback fire_payload unknown exception");
-        #endif
+        DISCUSY_LOG(log::level::error, log::category::callbacks, "Callback fire_payload unknown exception");
     }
 }
 

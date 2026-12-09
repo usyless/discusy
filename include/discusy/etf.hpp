@@ -44,45 +44,33 @@ inline constexpr glz::etf::etf_opts glz_opts_not_null_term{
 template <auto opts = glz_opts, typename T, typename F = log::Logger>
 requires ( log::IsLogger<F> )
 [[nodiscard]] inline bool parse_etf(T& object, std::string_view etf_data, [[maybe_unused]] const F& logger = log::Logger{}) {
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::read<opts>(object, etf_data)) {
-        logger("ETF parsing failed: {}", glz::format_error(err, etf_data));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: {}", glz::format_error(err, etf_data));
         return true;
     }
     return false;
-    #else
-    return static_cast<bool>(glz::read<opts>(object, etf_data));
-    #endif
 }
 
 template <auto opts = glz_opts, typename T, typename F = log::Logger>
 requires ( log::IsLogger<F> )
 [[nodiscard]] inline bool parse_etf(T& object, std::string_view etf_data, glz::context& ctx, [[maybe_unused]] const F& logger = log::Logger{}) {
     detail::reset_ctx(ctx);
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::read<opts>(object, etf_data, ctx)) {
-        logger("ETF parsing failed: {}", glz::format_error(err, etf_data));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: {}", glz::format_error(err, etf_data));
         return true;
     }
     return false;
-    #else
-    return static_cast<bool>(glz::read<opts>(object, etf_data, ctx));
-    #endif
 }
 
 // On true return: failure
 template <auto opts = glz_opts_not_null_term, typename T, typename F = log::Logger>
 requires ( log::IsLogger<F> )
 [[nodiscard]] inline bool parse_etf_view(T& object, std::string_view etf_data, [[maybe_unused]] const F& logger = log::Logger{}) {
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::read<opts>(object, etf_data)) {
-        logger("ETF parsing failed: {}", glz::format_error(err, etf_data));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: {}", glz::format_error(err, etf_data));
         return true;
     }
     return false;
-    #else
-    return static_cast<bool>(glz::read<opts>(object, etf_data));
-    #endif
 }
 
 // On true return: failure
@@ -90,15 +78,11 @@ template <auto opts = glz_opts_not_null_term, typename T, typename F = log::Logg
 requires ( log::IsLogger<F> )
 [[nodiscard]] inline bool parse_etf_view(T& object, std::string_view etf_data, glz::context& ctx, [[maybe_unused]] const F& logger = log::Logger{}) {
     detail::reset_ctx(ctx);
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::read<opts>(object, etf_data, ctx)) {
-        logger("ETF parsing failed: {}", glz::format_error(err, etf_data));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: {}", glz::format_error(err, etf_data));
         return true;
     }
     return false;
-    #else
-    return static_cast<bool>(glz::read<opts>(object, etf_data, ctx));
-    #endif
 }
 
 // On true return: failure
@@ -108,16 +92,10 @@ requires ( log::IsLogger<F> )
     auto& scratch = detail::tls_scratch;
     scratch.buffer.clear();
     detail::reset_ctx(scratch.ctx);
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::write<opts>(object, scratch.buffer, scratch.ctx)) {
-        logger("ETF serialising failed: {}", glz::format_error(err));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF serialising failed: {}", glz::format_error(err));
         return true;
     }
-    #else
-    if (static_cast<bool>(glz::write<opts>(object, scratch.buffer, scratch.ctx))) {
-        return true;
-    }
-    #endif
     if (&etf_data != &scratch.buffer) {
         etf_data = scratch.buffer;
     }
@@ -131,16 +109,10 @@ requires ( log::IsLogger<F> )
     auto& scratch = detail::tls_scratch;
     scratch.buffer.clear();
     detail::reset_ctx(ctx);
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::write<opts>(object, scratch.buffer, ctx)) {
-        logger("ETF serialising failed: {}", glz::format_error(err));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF serialising failed: {}", glz::format_error(err));
         return true;
     }
-    #else
-    if (static_cast<bool>(glz::write<opts>(object, scratch.buffer, ctx))) {
-        return true;
-    }
-    #endif
     if (&etf_data != &scratch.buffer) {
         etf_data = scratch.buffer;
     }
@@ -154,16 +126,10 @@ requires ( log::IsLogger<F> )
     auto& scratch = detail::tls_scratch;
     scratch.buffer.clear();
     detail::reset_ctx(scratch.ctx);
-    #ifdef DISCUSY_LOGGING
     if (const auto err = glz::write<opts>(object, scratch.buffer, scratch.ctx)) {
-        logger("ETF serialising failed: {}", glz::format_error(err));
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF serialising failed: {}", glz::format_error(err));
         return std::nullopt;
     }
-    #else
-    if (static_cast<bool>(glz::write<opts>(object, scratch.buffer, scratch.ctx))) {
-        return std::nullopt;
-    }
-    #endif
     return std::string_view{scratch.buffer};
 }
 
@@ -172,23 +138,17 @@ template <typename F = log::Logger>
 requires ( log::IsLogger<F> )
 [[nodiscard]] inline bool parse_payload_base(recieve_event::payload_base& object, std::string_view etf_data, [[maybe_unused]] const F& logger = log::Logger{}) noexcept {
     if (etf_data.size() < 6) [[unlikely]] {
-        #ifdef DISCUSY_LOGGING
-        logger("ETF parsing failed: buffer too short for gateway payload header");
-        #endif
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: buffer too short for gateway payload header");
         return true;
     }
 
     if (static_cast<std::uint8_t>(etf_data[0]) != glz::etf::magic_version) [[unlikely]] {
-        #ifdef DISCUSY_LOGGING
-        logger("ETF parsing failed: invalid magic version");
-        #endif
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: invalid magic version");
         return true;
     }
 
     if (static_cast<std::uint8_t>(etf_data[1]) != glz::etf::tag::MAP_EXT) [[unlikely]] {
-        #ifdef DISCUSY_LOGGING
-        logger("ETF parsing failed: payload root is not a map");
-        #endif
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: payload root is not a map");
         return true;
     }
 
@@ -197,9 +157,7 @@ requires ( log::IsLogger<F> )
     const auto* const end = etf_data.data() + etf_data.size();
 
     if (arity > static_cast<size_t>(end - it) / 2) [[unlikely]] {
-        #ifdef DISCUSY_LOGGING
-        logger("ETF parsing failed: map arity exceeds payload buffer bounds");
-        #endif
+        DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: map arity exceeds payload buffer bounds");
         return true;
     }
 
@@ -215,18 +173,14 @@ requires ( log::IsLogger<F> )
     for (std::uint32_t i = 0; i < arity; ++i) {
         std::string_view key;
         if (!glz::etf::detail::read_key(ctx, it, end, key)) [[unlikely]] {
-            #ifdef DISCUSY_LOGGING
-            logger("ETF parsing failed: failed to read map key");
-            #endif
+            DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: failed to read map key");
             return true;
         }
 
         if (key == "op") {
             glz::parse<glz::EETF>::template op<glz::no_header_on<glz_opts>()>(object.op, ctx, it, end);
             if (static_cast<bool>(ctx.error)) [[unlikely]] {
-                #ifdef DISCUSY_LOGGING
-                logger("ETF parsing failed: failed to parse \"op\"");
-                #endif
+                DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: failed to parse \"op\"");
                 return true;
             }
             has_op = true;
@@ -238,9 +192,7 @@ requires ( log::IsLogger<F> )
             else {
                 glz::parse<glz::EETF>::template op<glz::no_header_on<glz_opts>()>(object.s, ctx, it, end);
                 if (static_cast<bool>(ctx.error)) [[unlikely]] {
-                    #ifdef DISCUSY_LOGGING
-                    logger("ETF parsing failed: failed to parse \"s\"");
-                    #endif
+                    DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: failed to parse \"s\"");
                     return true;
                 }
             }
@@ -257,9 +209,7 @@ requires ( log::IsLogger<F> )
                     object.t.reset();
                 }
                 else if (static_cast<bool>(ctx.error)) [[unlikely]] {
-                    #ifdef DISCUSY_LOGGING
-                    logger("ETF parsing failed: failed to parse \"t\"");
-                    #endif
+                    DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: failed to parse \"t\"");
                     return true;
                 }
             }
@@ -271,18 +221,14 @@ requires ( log::IsLogger<F> )
             }
             glz::skip_value<glz::EETF>::template op<glz_opts>(ctx, it, end);
             if (static_cast<bool>(ctx.error)) [[unlikely]] {
-                #ifdef DISCUSY_LOGGING
-                logger("ETF parsing failed: failed to skip \"d\"");
-                #endif
+                DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: failed to skip \"d\"");
                 return true;
             }
         }
         else [[unlikely]] {
             glz::skip_value<glz::EETF>::template op<glz_opts>(ctx, it, end);
             if (static_cast<bool>(ctx.error)) [[unlikely]] {
-                #ifdef DISCUSY_LOGGING
-                logger("ETF parsing failed: failed to skip unknown field");
-                #endif
+                DISCUSY_LOG_LOGGER(logger, log::level::warn, log::category::etf, "ETF parsing failed: failed to skip unknown field");
                 return true;
             }
         }

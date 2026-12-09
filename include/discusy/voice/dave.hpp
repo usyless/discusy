@@ -19,6 +19,17 @@ inline void init_dave_logging() noexcept {
                                      const char* file,
                                      int line,
                                      const std::string& message) {
+            log::level lvl = log::level::debug;
+            switch (severity) {
+                case discord::dave::LS_VERBOSE: lvl = log::level::trace; break;
+                case discord::dave::LS_INFO:    lvl = log::level::debug; break;
+                case discord::dave::LS_WARNING: lvl = log::level::warn;  break;
+                case discord::dave::LS_ERROR:   lvl = log::level::error; break;
+                case discord::dave::LS_NONE:    return;
+                default:                        lvl = log::level::debug; break;
+            }
+            if (!log::should_log(lvl, log::category::dave)) return;
+
             const char* file_name = file;
             if (!file_name) {
                 file_name = "unknown";
@@ -30,16 +41,7 @@ inline void init_dave_logging() noexcept {
                     file_name = sep + 1;
                 }
             }
-            const char* sev_str = "INFO";
-            switch (severity) {
-                case discord::dave::LS_VERBOSE: sev_str = "VERBOSE"; break;
-                case discord::dave::LS_INFO:    sev_str = "INFO"; break;
-                case discord::dave::LS_WARNING: sev_str = "WARN"; break;
-                case discord::dave::LS_ERROR:   sev_str = "ERROR"; break;
-                case discord::dave::LS_NONE:    return;
-                default:                        sev_str = "UNKNOWN"; break;
-            }
-            log::Logger{}("[libdave] [{}] ({}:{}) {}", sev_str, file_name, line, message);
+            log::emit(lvl, log::category::dave, "libdave", "({}:{}) {}", file_name, line, message);
         });
 #else
         discord::dave::SetLogSink([](discord::dave::LoggingSeverity, const char*, int, const std::string&) {});
@@ -70,9 +72,7 @@ struct dave {
             nullptr, 
             "",
             []([[maybe_unused]] const std::string& source, [[maybe_unused]] const std::string& reason) {
-                #ifdef DISCUSY_LOGGING
-                log::Logger{}("[dave session] MLS error callback: source {}, reason {}", source, reason);
-                #endif
+                DISCUSY_LOG_CTX(log::level::error, log::category::dave, "dave session", "MLS error callback: source {}, reason {}", source, reason);
             }
         );
     }

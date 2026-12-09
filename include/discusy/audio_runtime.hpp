@@ -83,16 +83,14 @@ private:
                     }
                     #ifdef DISCUSY_LOGGING
                     catch (const std::exception& e) {
-                        log::Logger{}("[discusy audio runtime] worker error: {}", e.what());
+                        DISCUSY_LOG_CTX(log::level::error, log::category::voice, "audio_runtime", "worker error: {}", e.what());
                         if (n.io_ctx.stopped()) break;
                         std::this_thread::sleep_for(std::chrono::milliseconds{50});
                         n.io_ctx.restart();
                     }
                     #endif
                     catch (...) {
-                        #ifdef DISCUSY_LOGGING
-                        log::Logger{}("[discusy audio runtime] unknown worker error");
-                        #endif
+                        DISCUSY_LOG_CTX(log::level::error, log::category::voice, "audio_runtime", "unknown worker error");
                         if (n.io_ctx.stopped()) break;
                         std::this_thread::sleep_for(std::chrono::milliseconds{50});
                         n.io_ctx.restart();
@@ -103,9 +101,7 @@ private:
             }};
         }
 
-        #ifdef DISCUSY_LOGGING
-        log::Logger{}("[discusy audio runtime] started with {} pacing thread(s)", count);
-        #endif
+        DISCUSY_LOG_CTX(log::level::debug, log::category::voice, "audio_runtime", "started with {} pacing thread(s)", count);
     }
 
     ~audio_runtime() noexcept {

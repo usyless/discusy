@@ -21,6 +21,7 @@ struct config {
     opt<std::uint32_t> audio_threads{1};
     opt<send_event::update_presence> initial_presence{};
     opt<std::size_t> max_pool_size{};
+    opt<std::string> log_filter{};
 
     [[nodiscard]] http::headers make_headers(std::string_view content_type, std::string reason = {}) const {
         const std::size_t count = reason.empty() ? 3 : 4;

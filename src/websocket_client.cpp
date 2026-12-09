@@ -136,12 +136,8 @@ void websocket_client::send_ratelimited(std::string&& payload, const bool binary
     try {
         push_queue(ratelimited_pending_, message_t{std::move(payload), true, binary}, INITIAL_RATELIMITED_QUEUE_CAPACITY);
         drain();
-    } catch (const std::bad_alloc& e) {
-        #ifdef DISCUSY_LOGGING
-        log::Logger{}("[websocket_client] send_ratelimited bad_alloc: {}", e.what());
-        #else
-        (void)e;
-        #endif
+    } catch ([[maybe_unused]] const std::bad_alloc& e) {
+        DISCUSY_LOG(log::level::error, log::category::websocket, "send_ratelimited bad_alloc: {}", e.what());
     }
 }
 
@@ -151,12 +147,8 @@ void websocket_client::send(std::string&& payload, const bool binary) {
     try {
         push_queue(priority_pending_, message_t{std::move(payload), false, binary}, INITIAL_PRIORITY_QUEUE_CAPACITY);
         drain();
-    } catch (const std::bad_alloc& e) {
-        #ifdef DISCUSY_LOGGING
-        log::Logger{}("[websocket_client] send bad_alloc: {}", e.what());
-        #else
-        (void)e;
-        #endif
+    } catch ([[maybe_unused]] const std::bad_alloc& e) {
+        DISCUSY_LOG(log::level::error, log::category::websocket, "send bad_alloc: {}", e.what());
     }
 }
 
@@ -488,9 +480,7 @@ void websocket_client::drain() {
 }
 
 void websocket_client::handle_error([[maybe_unused]] const std::string_view context, [[maybe_unused]] const beast::error_code ec) {
-    #ifdef DISCUSY_LOGGING
-    log::Logger{}("[Websocket Error] Context: {} | Message: {}", context, ec.message());
-    #endif
+    DISCUSY_LOG(log::level::warn, log::category::websocket, "Error ({}): {}", context, ec.message());
     fail(CLOSE_TRANSPORT);
 }
 

@@ -61,14 +61,10 @@ private:
             boost::asio::post(c->bot_.io_ctx.executor_, [c = c, ec, guild_id = guild_id, target = target] {
                 const auto expected = target ? target->lock() : connection_ref{};
                 if (ec == escalation_action::fatal) {
-                    #ifdef DISCUSY_LOGGING
-                    c->bot_.log("Fatal escalation for guild: {}", guild_id.value);
-                    #endif
+                    DISCUSY_LOG(log::level::error, log::category::voice, "Fatal escalation for guild: {}", guild_id.value);
                     c->disconnect_if_current(guild_id, expected);
                 } else if (ec == escalation_action::requires_gateway_reconnect) {
-                    #ifdef DISCUSY_LOGGING
-                    c->bot_.log("Gateway reconnect escalation for guild: {}", guild_id.value);
-                    #endif
+                    DISCUSY_LOG(log::level::warn, log::category::voice, "Gateway reconnect escalation for guild: {}", guild_id.value);
                     c->request_session_refresh(guild_id, expected.get());
                 }
             });
@@ -123,9 +119,7 @@ private:
             return;
         }
 
-        #ifdef DISCUSY_LOGGING
-        bot_.log("Requesting a fresh voice session for guild: {}", guild_id.value);
-        #endif
+        DISCUSY_LOG(log::level::debug, log::category::voice, "Requesting a fresh voice session for guild: {}", guild_id.value);
 
         bot_.update_voice_state(send_event::update_voice_state{
             .guild_id{guild_id},
@@ -259,18 +253,14 @@ private:
                 }
 
                 if (needs_rebuild) {
-                    #ifdef DISCUSY_LOGGING
-                    bot_.log("Refresh returned the same session for guild {}, rebuilding in place", e.guild_id->value);
-                    #endif
+                    DISCUSY_LOG(log::level::debug, log::category::voice, "Refresh returned the same session for guild {}, rebuilding in place", e.guild_id->value);
                     needs_rebuild->rebuild_in_place();
                     return;
                 }
 
                 if (!dying) return;
 
-                #ifdef DISCUSY_LOGGING
-                bot_.log("Removed from voice in guild: {}", e.guild_id->value);
-                #endif
+                DISCUSY_LOG(log::level::info, log::category::voice, "Removed from voice in guild: {}", e.guild_id->value);
 
                 destroy_connection(std::move(dying));
             });
@@ -319,9 +309,7 @@ private:
                 });
 
                 for (const auto guild_id : affected) {
-                    #ifdef DISCUSY_LOGGING
-                    bot_.log("Shard {} re-identified, refreshing voice for guild: {}", shard_id, guild_id.value);
-                    #endif
+                    DISCUSY_LOG(log::level::info, log::category::voice, "Shard {} re-identified, refreshing voice for guild: {}", shard_id, guild_id.value);
                     request_session_refresh(guild_id);
                 }
             });
@@ -586,27 +574,21 @@ private:
                 );
             } 
             catch (const boost::system::system_error& e) {
-                #ifdef DISCUSY_LOGGING
-                log::Logger{}("[voice_client] system error: {}", e.what());
-                #endif
+                DISCUSY_LOG(log::level::error, log::category::voice, "voice_client system error: {}", e.what());
                 return finish(std::move(self_ptr), e.code(), nullptr);
             }
             catch ([[maybe_unused]] const std::bad_alloc& e) {
-                #ifdef DISCUSY_LOGGING
-                log::Logger{}("[voice_client] bad_alloc: {}", e.what());
-                #endif
+                DISCUSY_LOG(log::level::error, log::category::voice, "voice_client bad_alloc: {}", e.what());
                 return finish(std::move(self_ptr), boost::asio::error::no_memory, nullptr);
             }
             #ifdef DISCUSY_LOGGING
             catch (const std::exception& e) {
-                log::Logger{}("[voice_client] error: {}", e.what());
+                DISCUSY_LOG(log::level::error, log::category::voice, "voice_client error: {}", e.what());
                 return finish(std::move(self_ptr), boost::asio::error::fault, nullptr);
             }
             #endif
             catch (...) {
-                #ifdef DISCUSY_LOGGING
-                log::Logger{}("[voice_client] unknown error");
-                #endif
+                DISCUSY_LOG(log::level::error, log::category::voice, "voice_client unknown error");
                 return finish(std::move(self_ptr), boost::asio::error::fault, nullptr);
             }
 
@@ -673,9 +655,7 @@ private:
                             if (ptr->is_cancelled()) return ptr->operation_cancelled(std::move(self_ptr), conn);
 
                             if (ready_ec || !is_ready) {
-                                #ifdef DISCUSY_LOGGING
-                                ptr->self->bot_.log("Voice connection never became ready to transmit for guild: {}", ptr->guild_id.value);
-                                #endif
+                                DISCUSY_LOG(log::level::warn, log::category::voice, "Voice connection never became ready to transmit for guild: {}", ptr->guild_id.value);
 
                                 ptr->self->disconnect_if_current(ptr->guild_id, conn);
                                 return ptr->finish(std::move(self_ptr), ready_ec ? ready_ec : boost::asio::error::timed_out, nullptr);

@@ -75,9 +75,9 @@ private:
     [[nodiscard]] bool send_request(const T& req);
 
     #ifdef DISCUSY_LOGGING
-    template <typename ...Args>
-    void log(const std::format_string<Args...>& s, Args&&... args) {
-        log::Logger{}("{}{}", ulp::str::concat_strings("[discusy shard ", discusy::number_str{shard_id_}, "] "), std::format(s, std::forward<Args>(args)...));
+    template <typename... Args>
+    void log_cat(log::level lvl, log::category cat, std::format_string<Args...> s, Args&&... args) const noexcept {
+        log::emit(lvl, cat, log_ctx_, s, std::forward<Args>(args)...);
     }
     #endif
 
@@ -103,7 +103,7 @@ private:
     friend log::SelfLogger<shard>;
     log::SelfLogger<shard> json_logger{*this};
     #else
-    log::Logger json_logger{};
+    DISCUSY_NO_UNIQUE_ADDRESS log::Logger json_logger{};
     #endif
 
     state& state_;
@@ -118,6 +118,9 @@ private:
 
     const std::uint32_t shard_id_;
     const std::uint32_t total_shards_;
+    #ifdef DISCUSY_LOGGING
+    const std::string log_ctx_{ulp::str::concat_strings("shard ", discusy::number_str{shard_id_})};
+    #endif
     const config& cfg_;
 
     discusy::zstd::stream_decompressor inflater_;

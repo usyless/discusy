@@ -101,12 +101,14 @@ struct detached_log_t {
     void operator()(const std::exception_ptr& e) const noexcept {
         if (!e) return;
         #ifdef DISCUSY_LOGGING
-        try {
-            std::rethrow_exception(e);
-        } catch (const std::exception& ex) {
-            log::Logger{}("Detached coroutine terminated with exception: {}", ex.what());
-        } catch (...) {
-            log::Logger{}("Detached coroutine terminated with unknown exception");
+        if (log::should_log(log::level::error, log::category::io)) [[unlikely]] {
+            try {
+                std::rethrow_exception(e);
+            } catch (const std::exception& ex) {
+                DISCUSY_LOG(log::level::error, log::category::io, "Detached coroutine terminated with exception: {}", ex.what());
+            } catch (...) {
+                DISCUSY_LOG(log::level::error, log::category::io, "Detached coroutine terminated with unknown exception");
+            }
         }
         #endif
     }
@@ -422,13 +424,11 @@ public:
                     }
                     #ifdef DISCUSY_LOGGING
                     catch (const std::exception& e) {
-                        log::Logger{}("handle_callback_coro_normal coroutine exception: {}", e.what());
+                        DISCUSY_LOG(log::level::error, log::category::io, "handle_callback_coro_normal coroutine exception: {}", e.what());
                     }
                     #endif
                     catch (...) { // NOLINT(bugprone-empty-catch)
-                        #ifdef DISCUSY_LOGGING
-                        log::Logger{}("handle_callback_coro_normal unknown coroutine exception");
-                        #endif
+                        DISCUSY_LOG(log::level::error, log::category::io, "handle_callback_coro_normal unknown coroutine exception");
                     }
                 });
             } else {
@@ -438,26 +438,22 @@ public:
                     }
                     #ifdef DISCUSY_LOGGING
                     catch (const std::exception& e) {
-                        log::Logger{}("handle_callback_coro_normal async post exception: {}", e.what());
+                        DISCUSY_LOG(log::level::error, log::category::io, "handle_callback_coro_normal async post exception: {}", e.what());
                     }
                     #endif
                     catch (...) { // NOLINT(bugprone-empty-catch)
-                        #ifdef DISCUSY_LOGGING
-                        log::Logger{}("handle_callback_coro_normal unknown async post exception");
-                        #endif
+                        DISCUSY_LOG(log::level::error, log::category::io, "handle_callback_coro_normal unknown async post exception");
                     }
                 });
             }
         }
         #ifdef DISCUSY_LOGGING
         catch (const std::exception& e) {
-            log::Logger{}("handle_callback_coro_normal exception: {}", e.what());
+            DISCUSY_LOG(log::level::error, log::category::io, "handle_callback_coro_normal exception: {}", e.what());
         }
         #endif
         catch (...) { // NOLINT(bugprone-empty-catch)
-            #ifdef DISCUSY_LOGGING
-            log::Logger{}("handle_callback_coro_normal unknown exception");
-            #endif
+            DISCUSY_LOG(log::level::error, log::category::io, "handle_callback_coro_normal unknown exception");
         }
     }
 };

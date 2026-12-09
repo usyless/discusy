@@ -87,9 +87,7 @@ void connection::move_channel(snowflake new_channel_id) {
             c.drop_dave_keys();
             c.dave_.create_session();
 
-            #ifdef DISCUSY_LOGGING
-            c.log("Moved to channel {}, recognised users and DAVE keys reset", new_channel_id.value);
-            #endif
+            DISCUSY_LOG_CTX(log::level::info, log::category::voice, c.make_log_ctx(), "Moved to channel {}, recognised users and DAVE keys reset", new_channel_id.value);
 
             c.on_channel_move.fire(channel_moved{
                 .old_channel_id = old_channel_id,
@@ -115,9 +113,7 @@ void connection::refresh(std::string session_id, std::string token, std::string 
             c.drop_dave_keys();
             c.dave_.create_session();
 
-            #ifdef DISCUSY_LOGGING
-            c.log("Moved to channel {}, recognised users and DAVE keys reset", channel_id.value);
-            #endif
+            DISCUSY_LOG_CTX(log::level::info, log::category::voice, c.make_log_ctx(), "Moved to channel {}, recognised users and DAVE keys reset", channel_id.value);
 
             c.on_channel_move.fire(channel_moved{
                 .old_channel_id = old_channel_id,
@@ -137,18 +133,14 @@ void connection::refresh(std::string session_id, std::string token, std::string 
         c.token_ = std::move(token);
 
         if (same_server) {
-            #ifdef DISCUSY_LOGGING
-            c.log("Same voice server, staying connected");
-            #endif
+            DISCUSY_LOG_CTX(log::level::debug, log::category::voice, c.make_log_ctx(), "Same voice server, staying connected");
 
             c.cancel_refresh_watchdog();
             c.escalated_ = false;
             return;
         }
 
-        #ifdef DISCUSY_LOGGING
-        c.log("Voice server/session changed, rebuilding onto: {}", endpoint);
-        #endif
+        DISCUSY_LOG_CTX(log::level::info, log::category::voice, c.make_log_ctx(), "Voice server/session changed, rebuilding onto: {}", endpoint);
 
         c.endpoint_ = std::move(endpoint);
 
@@ -184,9 +176,7 @@ void connection::rebuild_in_place() {
     boost::asio::dispatch(strand_, [self = this->shared_from_this()] {
         if (self->destructed_) return;
 
-        #ifdef DISCUSY_LOGGING
-        self->log("Rebuilding voice session in place");
-        #endif
+        DISCUSY_LOG_CTX(log::level::debug, log::category::voice, self->make_log_ctx(), "Rebuilding voice session in place");
 
         self->escalated_ = false;
         self->begin_fresh_session(false);
@@ -474,13 +464,11 @@ void connection::send_pcm(
     }
     #ifdef DISCUSY_LOGGING
     catch (const std::exception& e) {
-        log("send_pcm exception: {}", e.what());
+        DISCUSY_LOG_CTX(log::level::error, log::category::voice, make_log_ctx(), "send_pcm exception: {}", e.what());
     }
     #endif
     catch (...) { // NOLINT(bugprone-empty-catch)
-        #ifdef DISCUSY_LOGGING
-        log("send_pcm unknown exception");
-        #endif
+        DISCUSY_LOG_CTX(log::level::error, log::category::voice, make_log_ctx(), "send_pcm unknown exception");
     }
 }
 
@@ -556,13 +544,11 @@ void connection::send_pcm_bytes(
     }
     #ifdef DISCUSY_LOGGING
     catch (const std::exception& e) {
-        log("send_pcm exception: {}", e.what());
+        DISCUSY_LOG_CTX(log::level::error, log::category::voice, make_log_ctx(), "send_pcm exception: {}", e.what());
     }
     #endif
     catch (...) { // NOLINT(bugprone-empty-catch)
-        #ifdef DISCUSY_LOGGING
-        log("send_pcm unknown exception");
-        #endif
+        DISCUSY_LOG_CTX(log::level::error, log::category::voice, make_log_ctx(), "send_pcm unknown exception");
     }
 }
 
@@ -663,9 +649,7 @@ void connection::arm_refresh_watchdog() {
         const auto self = weak.lock();
         if (!self || self->destructed_ || (self->refresh_watchdog_gen_ != gen)) return;
 
-        #ifdef DISCUSY_LOGGING
-        self->log("No refreshed voice session arrived, rebuilding on the endpoint we have");
-        #endif
+        DISCUSY_LOG_CTX(log::level::warn, log::category::voice, self->make_log_ctx(), "No refreshed voice session arrived, rebuilding on the endpoint we have");
 
         self->escalated_ = false;
         self->begin_fresh_session(false);
@@ -707,18 +691,14 @@ void connection::maybe_signal_ready() {
     ready_.store(true, std::memory_order_release);
     local_rebuild_attempts_ = 0;
 
-    #ifdef DISCUSY_LOGGING
-    log("Ready to transmit audio");
-    #endif
+    DISCUSY_LOG_CTX(log::level::info, log::category::voice, make_log_ctx(), "Ready to transmit audio");
 
     on_ready.fire(voice_ready{.guild_id = server_id_});
 }
 
 void connection::handle_ws_open() {
     if (destructed_ || escalated_) return;
-    #ifdef DISCUSY_LOGGING
-    log("Websocket open");
-    #endif
+    DISCUSY_LOG_CTX(log::level::info, log::category::voice, make_log_ctx(), "Websocket open");
     reconnecting_ = false;
     send_identify();
 }
@@ -735,22 +715,16 @@ void connection::handle_ws_connect_ready() {
     stop_heartbeat();
     ws_.pause();
 
-    #ifdef DISCUSY_LOGGING
-    log("Re/connecting to: {}", endpoint_);
-    #endif
+    DISCUSY_LOG_CTX(log::level::info, log::category::voice, make_log_ctx(), "Re/connecting to: {}", endpoint_);
 
     if (!ws_.connect(endpoint_)) {
-        #ifdef DISCUSY_LOGGING
-        log("Failed to start a connection to {}, backing off", endpoint_);
-        #endif
+        DISCUSY_LOG_CTX(log::level::warn, log::category::voice, make_log_ctx(), "Failed to start a connection to {}, backing off", endpoint_);
         reconnect();
     }
 }
 
 void connection::handle_ws_close(const std::uint16_t code) {
-    #ifdef DISCUSY_LOGGING
-    log("Websocket close: {}", code);
-    #endif
+    DISCUSY_LOG_CTX(log::level::info, log::category::voice, make_log_ctx(), "Websocket close: {}", code);
 
     session_live_ = false;
     stop_heartbeat();
@@ -758,9 +732,7 @@ void connection::handle_ws_close(const std::uint16_t code) {
     if (destructed_ || escalated_) return;
 
     if (awaiting_connect_ready_) {
-        #ifdef DISCUSY_LOGGING
-        log("Close was ours, waiting for connect ready");
-        #endif
+        DISCUSY_LOG_CTX(log::level::debug, log::category::voice, make_log_ctx(), "Close was ours, waiting for connect ready");
         return;
     }
 
@@ -768,9 +740,7 @@ void connection::handle_ws_close(const std::uint16_t code) {
         // Recoverable on the same voice server: reconnect and resume.
         case VoiceCloseCode::SessionTimeout:
         case VoiceCloseCode::VoiceServerCrashed: {
-            #ifdef DISCUSY_LOGGING
-            log("Attempting to reconnect!");
-            #endif
+            DISCUSY_LOG_CTX(log::level::warn, log::category::voice, make_log_ctx(), "Attempting to reconnect!");
             break;
         }
 
@@ -779,27 +749,21 @@ void connection::handle_ws_close(const std::uint16_t code) {
             if (local_rebuild_attempts_ < MAX_LOCAL_REBUILDS) {
                 ++local_rebuild_attempts_;
 
-                #ifdef DISCUSY_LOGGING
-                log("Session rejected ({}), re-identifying on the same endpoint (attempt {})",
+                DISCUSY_LOG_CTX(log::level::warn, log::category::voice, make_log_ctx(), "Session rejected ({}), re-identifying on the same endpoint (attempt {})",
                     +code, local_rebuild_attempts_);
-                #endif
 
                 begin_fresh_session(false);
                 return;
             }
 
-            #ifdef DISCUSY_LOGGING
-            log("Voice session no longer valid ({}), asking for a new one", +code);
-            #endif
+            DISCUSY_LOG_CTX(log::level::warn, log::category::voice, make_log_ctx(), "Voice session no longer valid ({}), asking for a new one", +code);
             escalate(escalation_action::requires_gateway_reconnect);
             return;
         }
 
         case VoiceCloseCode::Disconnected:
         case VoiceCloseCode::DisconnectedCallTerminated: {
-            #ifdef DISCUSY_LOGGING
-            log("Disconnected by discord ({}), waiting for the gateway to say why", +code);
-            #endif
+            DISCUSY_LOG_CTX(log::level::info, log::category::voice, make_log_ctx(), "Disconnected by discord ({}), waiting for the gateway to say why", +code);
             await_gateway_instruction();
             return;
         }
@@ -813,9 +777,7 @@ void connection::handle_ws_close(const std::uint16_t code) {
         case VoiceCloseCode::E2eeDaveProtocolRequired:
         case VoiceCloseCode::BadRequest:
         case VoiceCloseCode::DisconnectedRateLimited: {
-            #ifdef DISCUSY_LOGGING
-            log("Fatal close code {}, shutting down voice.", +code);
-            #endif
+            DISCUSY_LOG_CTX(log::level::error, log::category::voice, make_log_ctx(), "Fatal close code {}, shutting down voice.", +code);
             escalate(escalation_action::fatal);
             return;
         }
@@ -831,11 +793,8 @@ void connection::handle_ws_close(const std::uint16_t code) {
 void connection::handle_udp_failure(const boost::system::error_code& ec) {
     if (destructed_ || escalated_) return;
 
-    #ifdef DISCUSY_LOGGING
-    log("UDP transport failed ({}), rebuilding the voice session", ec.message());
-    #else
+    DISCUSY_LOG_CTX(log::level::warn, log::category::voice, make_log_ctx(), "UDP transport failed ({}), rebuilding the voice session", ec.message());
     (void)ec;
-    #endif
 
     begin_fresh_session(false);
 }
@@ -851,13 +810,11 @@ void connection::handle_ws_message(const std::string_view msg, bool binary) {
     }
     #ifdef DISCUSY_LOGGING
     catch (const std::exception& e) {
-        log("on_message exception: {}", e.what());
+        DISCUSY_LOG_CTX(log::level::error, log::category::voice, make_log_ctx(), "on_message exception: {}", e.what());
     }
     #endif
     catch (...) { // NOLINT(bugprone-empty-catch)
-        #ifdef DISCUSY_LOGGING
-        log("on_message unknown exception");
-        #endif
+        DISCUSY_LOG_CTX(log::level::error, log::category::voice, make_log_ctx(), "on_message unknown exception");
     }
 }
 
@@ -881,9 +838,7 @@ void connection::reconnect_internal() {
         const auto self = weak.lock();
         if (!self || self->destructed_ || (self->reconnect_timer_gen_ != gen)) return;
 
-        #ifdef DISCUSY_LOGGING
-        self->log("Reconnect timeout expired, attempting to reconnect...");
-        #endif
+        DISCUSY_LOG_CTX(log::level::warn, log::category::voice, self->make_log_ctx(), "Reconnect timeout expired, attempting to reconnect...");
 
         self->stop();
         self->reconnect();
@@ -903,9 +858,7 @@ void connection::reconnect() {
     reconnect_timeout_timer_.cancel();
 
     if (++reconnect_attempts_ > MAX_RECONNECT_ATTEMPTS) {
-        #ifdef DISCUSY_LOGGING
-        log("Giving up after {} failed voice connection attempts", reconnect_attempts_ - 1);
-        #endif
+        DISCUSY_LOG_CTX(log::level::error, log::category::voice, make_log_ctx(), "Giving up after {} failed voice connection attempts", reconnect_attempts_ - 1);
         escalate(escalation_action::fatal);
         return;
     }
@@ -922,14 +875,10 @@ void connection::reconnect() {
     reconnect_scheduled_ = true;
 
     if (delay.count() == 0) {
-        #ifdef DISCUSY_LOGGING
-        log("Re/connecting immediately");
-        #endif
+        DISCUSY_LOG_CTX(log::level::debug, log::category::voice, make_log_ctx(), "Re/connecting immediately");
         reconnect_internal();
     } else {
-        #ifdef DISCUSY_LOGGING
-        log("Re/connecting after: {}", delay);
-        #endif
+        DISCUSY_LOG_CTX(log::level::debug, log::category::voice, make_log_ctx(), "Re/connecting after: {}", delay);
         const auto gen = ++reconnect_timer_gen_;
         reconnect_timeout_timer_.expires_after(delay);
         reconnect_timeout_timer_.async_wait([weak = this->weak_from_this(), gen](const asio::ec_t ec) {
@@ -1017,18 +966,14 @@ void connection::handle_binary_payload(std::string_view data) {
         }
 
         default: {
-            #ifdef DISCUSY_LOGGING
-            log("Unknown binary opcode recieved: {}", +opcode);
-            #endif
+            DISCUSY_LOG_CTX(log::level::warn, log::category::voice, make_log_ctx(), "Unknown binary opcode received: {}", +opcode);
             break;
         }
     }
 }
 
 void connection::handle_gateway_payload(std::string_view json_payload) {
-    #ifdef DISCUSY_LOGGING
-    log("Handle gateway payload: {}", json_payload);
-    #endif
+    DISCUSY_LOG_CTX(log::level::trace, log::category::voice, make_log_ctx(), "Handle gateway payload: {}", json_payload);
     if (json_payload.empty()) return;
 
     recieve_payload_base e{};
@@ -1052,9 +997,7 @@ void connection::handle_gateway_payload(std::string_view json_payload) {
 
             auto* const udp = udp_client();
             if (udp == nullptr) {
-                #ifdef DISCUSY_LOGGING
-                log("READY arrived before start(), ignoring");
-                #endif
+                DISCUSY_LOG_CTX(log::level::warn, log::category::voice, make_log_ctx(), "READY arrived before start(), ignoring");
                 return;
             }
 
@@ -1067,9 +1010,7 @@ void connection::handle_gateway_payload(std::string_view json_payload) {
             } else if (std::ranges::contains(ready.d.modes, "aead_xchacha20_poly1305_rtpsize")) {
                 mode = "aead_xchacha20_poly1305_rtpsize";
             } else {
-                #ifdef DISCUSY_LOGGING
-                log("No supported encryption mode found! Available modes: {}", ready.d.modes);
-                #endif
+                DISCUSY_LOG_CTX(log::level::error, log::category::voice, make_log_ctx(), "No supported encryption mode found! Available modes: {}", ready.d.modes);
                 escalate(escalation_action::fatal);
                 return;
             }
@@ -1086,9 +1027,7 @@ void connection::handle_gateway_payload(std::string_view json_payload) {
                     if (self.destructed_ || self.escalated_ || (self.session_generation_ != session_gen)) return;
 
                     if (my_ip.empty() || my_port == 0) {
-                        #ifdef DISCUSY_LOGGING
-                        self.log("IP discovery gave us nothing usable, rebuilding the session");
-                        #endif
+                        DISCUSY_LOG_CTX(log::level::warn, log::category::voice, self.make_log_ctx(), "IP discovery gave us nothing usable, rebuilding the session");
                         self.begin_fresh_session(false);
                         return;
                     }
@@ -1111,9 +1050,7 @@ void connection::handle_gateway_payload(std::string_view json_payload) {
                         return;
                     }
 
-                    #ifdef DISCUSY_LOGGING
-                    self.log("Sent SELECT_PAYLOAD: {}", out);
-                    #endif
+                    DISCUSY_LOG_CTX(log::level::trace, log::category::voice, self.make_log_ctx(), "Sent SELECT_PAYLOAD: {}", out);
                     self.ws_.send(std::move(out));
                 });
             });
@@ -1140,9 +1077,7 @@ void connection::handle_gateway_payload(std::string_view json_payload) {
 
             const auto max_supported_version = discord::dave::MaxSupportedProtocolVersion();
             if (description.d.dave_protocol_version > max_supported_version) {
-                #ifdef DISCUSY_LOGGING
-                log("Dave protocol version not supported! Recieved version: {} (max {})", description.d.dave_protocol_version, max_supported_version);
-                #endif
+                DISCUSY_LOG_CTX(log::level::error, log::category::dave, make_log_ctx(), "Dave protocol version not supported! Received version: {} (max {})", description.d.dave_protocol_version, max_supported_version);
                 escalate(escalation_action::fatal);
                 return;
             }
@@ -1153,9 +1088,7 @@ void connection::handle_gateway_payload(std::string_view json_payload) {
             } else if (description.d.mode == "aead_xchacha20_poly1305_rtpsize") {
                 mode = udp::encryption_mode::aead_xchacha20_poly1305_rtpsize;
             } else {
-                #ifdef DISCUSY_LOGGING
-                log("No supported encryption mode found! Recieved mode: {}", description.d.mode);
-                #endif
+                DISCUSY_LOG_CTX(log::level::error, log::category::voice, make_log_ctx(), "No supported encryption mode found! Received mode: {}", description.d.mode);
                 escalate(escalation_action::fatal);
                 return;
             }
@@ -1216,9 +1149,7 @@ void connection::handle_gateway_payload(std::string_view json_payload) {
                 return;
             }
 
-            #ifdef DISCUSY_LOGGING
-            log("HELLO interval={}",  hello.d.heartbeat_interval);
-            #endif
+            DISCUSY_LOG_CTX(log::level::debug, log::category::voice, make_log_ctx(), "HELLO interval={}", hello.d.heartbeat_interval);
             start_heartbeat(std::chrono::milliseconds{hello.d.heartbeat_interval});
             break;
         }
@@ -1236,9 +1167,7 @@ void connection::handle_gateway_payload(std::string_view json_payload) {
                 break;
             }
 
-            #ifdef DISCUSY_LOGGING
-            log("Could not read heartbeat ack nonce, accepting the ack anyway");
-            #endif
+            DISCUSY_LOG_CTX(log::level::warn, log::category::voice, make_log_ctx(), "Could not read heartbeat ack nonce, accepting the ack anyway");
             recieved_heartbeat_ack_ = true;
             break;
         }
@@ -1373,9 +1302,7 @@ void connection::handle_gateway_payload(std::string_view json_payload) {
 
             if (transition.d.protocol_version < 0 ||
                 std::cmp_greater(transition.d.protocol_version, discord::dave::MaxSupportedProtocolVersion())) {
-                #ifdef DISCUSY_LOGGING
-                log("Unsupported DAVE protocol version in PrepareTransition: {}", transition.d.protocol_version);
-                #endif
+                DISCUSY_LOG_CTX(log::level::error, log::category::dave, make_log_ctx(), "Unsupported DAVE protocol version in PrepareTransition: {}", transition.d.protocol_version);
                 escalate(escalation_action::fatal);
                 return;
             }
@@ -1435,9 +1362,7 @@ void connection::handle_gateway_payload(std::string_view json_payload) {
 
             if (epoch.d.protocol_version < 0 ||
                 std::cmp_greater(epoch.d.protocol_version, discord::dave::MaxSupportedProtocolVersion())) {
-                #ifdef DISCUSY_LOGGING
-                log("Unsupported DAVE protocol version in PrepareEpoch: {}", epoch.d.protocol_version);
-                #endif
+                DISCUSY_LOG_CTX(log::level::error, log::category::dave, make_log_ctx(), "Unsupported DAVE protocol version in PrepareEpoch: {}", epoch.d.protocol_version);
                 escalate(escalation_action::fatal);
                 return;
             }
@@ -1458,9 +1383,7 @@ void connection::handle_gateway_payload(std::string_view json_payload) {
         }
 
         default: {
-            #ifdef DISCUSY_LOGGING
-            log("Unknown opcode recieved: {}", +e.op);
-            #endif
+            DISCUSY_LOG_CTX(log::level::warn, log::category::voice, make_log_ctx(), "Unknown opcode received: {}", +e.op);
             break;
         }
     }
@@ -1472,9 +1395,7 @@ void connection::dave_init_session(const discord::dave::ProtocolVersion protocol
     const auto key_package = dave_.session_->GetMarshalledKeyPackage();
 
     if (key_package.empty()) {
-        #ifdef DISCUSY_LOGGING
-        log("Fatal: libdave failed to generate an MLS Key Package. Reconnecting.");
-        #endif
+        DISCUSY_LOG_CTX(log::level::error, log::category::dave, make_log_ctx(), "Fatal: libdave failed to generate an MLS Key Package. Reconnecting.");
         stop();
         reconnect();
         return;
@@ -1500,9 +1421,7 @@ void connection::send_identify() {
             return;
         }
 
-        #ifdef DISCUSY_LOGGING
-        log("Sent IDENTIFY: {}", out);
-        #endif
+        DISCUSY_LOG_CTX(log::level::trace, log::category::voice, make_log_ctx(), "Sent IDENTIFY: {}", out);
         ws_.send(std::move(out));
     } else { // send resume
         resume r{
@@ -1519,9 +1438,7 @@ void connection::send_identify() {
             return;
         }
 
-        #ifdef DISCUSY_LOGGING
-        log("Sent RESUME: {}", out);
-        #endif
+        DISCUSY_LOG_CTX(log::level::trace, log::category::voice, make_log_ctx(), "Sent RESUME: {}", out);
         ws_.send(std::move(out));
     }
 }
@@ -1548,9 +1465,7 @@ void connection::send_invalid_commit_welcome(const discord::dave::TransitionId t
         return;
     }
 
-    #ifdef DISCUSY_LOGGING
-    log("Sent invalid commit/welcome for transition ID: {}", transition_id);
-    #endif
+    DISCUSY_LOG_CTX(log::level::warn, log::category::dave, make_log_ctx(), "Sent invalid commit/welcome for transition ID: {}", transition_id);
     ws_.send(std::move(out));
 
     const auto session_ver = dave_.session_->GetProtocolVersion();
@@ -1574,9 +1489,7 @@ void connection::maybe_send_ready_for_transition(const discord::dave::Transition
         return;
     }
 
-    #ifdef DISCUSY_LOGGING
-    log("Sent ready for transition: {}", out);
-    #endif
+    DISCUSY_LOG_CTX(log::level::debug, log::category::dave, make_log_ctx(), "Sent ready for transition: {}", out);
     ws_.send(std::move(out));
 }
 
@@ -1630,9 +1543,7 @@ void connection::execute_dave_transition_version(const discord::dave::ProtocolVe
     }
 
     if (!has_ratchet) {
-        #ifdef DISCUSY_LOGGING
-        log("No key ratchet available yet, keeping the current one");
-        #endif
+        DISCUSY_LOG_CTX(log::level::debug, log::category::dave, make_log_ctx(), "No key ratchet available yet, keeping the current one");
         return;
     }
 
@@ -1785,9 +1696,7 @@ void connection::send_media_sink_wants_payload(std::unordered_map<std::string, s
         return;
     }
 
-    #ifdef DISCUSY_LOGGING
-    log("Sent MediaSinkWants: {}", out);
-    #endif
+    DISCUSY_LOG_CTX(log::level::trace, log::category::voice, make_log_ctx(), "Sent MediaSinkWants: {}", out);
     ws_.send(std::move(out));
 }
 
@@ -1806,9 +1715,7 @@ void connection::send_speaking(std::optional<speaking_mode> mode_override) {
         return;
     }
 
-    #ifdef DISCUSY_LOGGING
-    log("Sent speaking: {}", out);
-    #endif
+    DISCUSY_LOG_CTX(log::level::trace, log::category::voice, make_log_ctx(), "Sent speaking: {}", out);
     ws_.send(std::move(out));
 }
 
@@ -1834,9 +1741,7 @@ bool connection::send_heartbeat() {
         return false;
     }
 
-    #ifdef DISCUSY_LOGGING
-    log("Sent heartbeat: {}", out);
-    #endif
+    DISCUSY_LOG_CTX(log::level::trace, log::category::voice, make_log_ctx(), "Sent heartbeat: {}", out);
     recieved_heartbeat_ack_ = false;
     ws_.send(std::move(out));
     return true;
@@ -1924,9 +1829,7 @@ encrypt_result connection::udp_dave_encrypt::operator()(
     }
 
     if (result != discord::dave::IEncryptor::Success) {
-        #ifdef DISCUSY_LOGGING
-        self.log("DAVE encryption failed with code: {}", static_cast<int>(result));
-        #endif
+        DISCUSY_LOG_CTX(log::level::warn, log::category::dave, self.make_log_ctx(), "DAVE encryption failed with code: {}", static_cast<int>(result));
         output.clear();
         return encrypt_result::drop;
     }
@@ -1946,13 +1849,11 @@ void connection::handle_udp_packet(
     }
     #ifdef DISCUSY_LOGGING
     catch (const std::exception& e) {
-        log("handle_udp_packet exception: {}", e.what());
+        DISCUSY_LOG_CTX(log::level::error, log::category::voice, make_log_ctx(), "handle_udp_packet exception: {}", e.what());
     }
     #endif
     catch (...) { // NOLINT(bugprone-empty-catch)
-        #ifdef DISCUSY_LOGGING
-        log("handle_udp_packet unknown exception");
-        #endif
+        DISCUSY_LOG_CTX(log::level::error, log::category::voice, make_log_ctx(), "handle_udp_packet unknown exception");
     }
 }
 
@@ -2021,9 +1922,7 @@ void connection::handle_udp_packet_impl(
         );
         if (res != discord::dave::IDecryptor::Success || bytes_written == 0) {
             stat_dave_decrypt_drops_.fetch_add(1, std::memory_order_relaxed);
-            #ifdef DISCUSY_LOGGING
-            log("DAVE decryption failed for user {} (ssrc {}): code {}", speaker_id.value, ssrc, static_cast<int>(res));
-            #endif
+            DISCUSY_LOG_CTX(log::level::warn, log::category::dave, make_log_ctx(), "DAVE decryption failed for user {} (ssrc {}): code {}", speaker_id.value, ssrc, static_cast<int>(res));
             return;
         }
         opus_span = std::span<const std::uint8_t>{out_ptr, bytes_written};

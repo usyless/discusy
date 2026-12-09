@@ -656,9 +656,9 @@ public:
 
 private:
     #ifdef DISCUSY_LOGGING
-    template <typename ...Args>
-    void log(const std::format_string<Args...>& s, Args&&... args) {
-        log::Logger{}("{}{}", "[discusy bot] ", std::format(s, std::forward<Args>(args)...));
+    template <typename... Args>
+    void log_cat(log::level lvl, log::category cat, std::format_string<Args...> s, Args&&... args) const noexcept {
+        log::emit(lvl, cat, "bot", s, std::forward<Args>(args)...);
     }
     #endif
 
@@ -681,7 +681,7 @@ private:
     friend log::SelfLogger<bot>;
     log::SelfLogger<bot> json_logger{*this};
     #else
-    log::Logger json_logger{};
+    DISCUSY_NO_UNIQUE_ADDRESS log::Logger json_logger{};
     #endif
 public:
     ctx::io_context io_ctx;

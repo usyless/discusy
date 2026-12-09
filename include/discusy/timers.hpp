@@ -55,13 +55,11 @@ public:
                         }
                         #ifdef DISCUSY_LOGGING
                         catch (const std::exception& e) {
-                            log::Logger{}("start_interval coroutine exception: {}", e.what());
+                            DISCUSY_LOG(log::level::error, log::category::timers, "start_interval coroutine exception: {}", e.what());
                         }
                         #endif
                         catch (...) { // NOLINT(bugprone-empty-catch)
-                            #ifdef DISCUSY_LOGGING
-                            log::Logger{}("start_interval coroutine unknown exception");
-                            #endif
+                            DISCUSY_LOG(log::level::error, log::category::timers, "start_interval coroutine unknown exception");
                         }
 
                         if (entry->cancelled.load(std::memory_order_acquire)) co_return;
@@ -90,13 +88,11 @@ public:
                         }
                         #ifdef DISCUSY_LOGGING
                         catch (const std::exception& e) {
-                            log::Logger{}("start_interval callback exception: {}", e.what());
+                            DISCUSY_LOG(log::level::error, log::category::timers, "start_interval callback exception: {}", e.what());
                         }
                         #endif
                         catch (...) { // NOLINT(bugprone-empty-catch)
-                            #ifdef DISCUSY_LOGGING
-                            log::Logger{}("start_interval callback unknown exception");
-                            #endif
+                            DISCUSY_LOG(log::level::error, log::category::timers, "start_interval callback unknown exception");
                         }
 
                         if (entry->cancelled.load(std::memory_order_acquire)) return;
@@ -151,13 +147,11 @@ public:
                                     }
                                     #ifdef DISCUSY_LOGGING
                                     catch (const std::exception& e) {
-                                        log::Logger{}("start_timer callback exception: {}", e.what());
+                                        DISCUSY_LOG(log::level::error, log::category::timers, "start_timer callback exception: {}", e.what());
                                     }
                                     #endif
                                     catch (...) { // NOLINT(bugprone-empty-catch)
-                                        #ifdef DISCUSY_LOGGING
-                                        log::Logger{}("start_timer callback unknown exception");
-                                        #endif
+                                        DISCUSY_LOG(log::level::error, log::category::timers, "start_timer callback unknown exception");
                                     }
                                 },
                                 entry->strand
@@ -168,13 +162,11 @@ public:
                     }
                     #ifdef DISCUSY_LOGGING
                     catch (const std::exception& e) {
-                        log::Logger{}("start_timer callback exception: {}", e.what());
+                        DISCUSY_LOG(log::level::error, log::category::timers, "start_timer callback exception: {}", e.what());
                     }
                     #endif
                     catch (...) { // NOLINT(bugprone-empty-catch)
-                        #ifdef DISCUSY_LOGGING
-                        log::Logger{}("start_timer callback unknown exception");
-                        #endif
+                        DISCUSY_LOG(log::level::error, log::category::timers, "start_timer callback unknown exception");
                     }
                 });
             }

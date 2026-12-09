@@ -31,9 +31,7 @@ void shard::start() {
 }
 
 void shard::send_text_ratelimited(std::string text) {
-    #ifdef DISCUSY_LOGGING
-    log("Queing websocket send: {}", text);
-    #endif
+    DISCUSY_LOG_CTX(log::level::trace, log::category::shard, log_ctx_, "Queueing websocket send: {}", text);
     boost::asio::dispatch(strand_, [weak = this->weak_from_this(), text = std::move(text)] mutable {
         if (const auto self = weak.lock()) {
             if (!self->destructed_) self->ws_.send_ratelimited(std::move(text), is_binary_payload);
@@ -116,9 +114,7 @@ void shard::stop() {
 
 void shard::handle_ws_open() {
     if (destructed_) return;
-    #ifdef DISCUSY_LOGGING
-    log("Websocket open");
-    #endif
+    DISCUSY_LOG_CTX(log::level::info, log::category::shard, log_ctx_, "Websocket open");
     reconnecting_ = false;
 }
 
@@ -144,14 +140,10 @@ void shard::handle_ws_connect_ready() {
         connect_url = resume_gateway_url_;
     }
 
-    #ifdef DISCUSY_LOGGING
-    log("Re/connecting to: {}", connect_url);
-    #endif
+    DISCUSY_LOG_CTX(log::level::info, log::category::shard, log_ctx_, "Re/connecting to: {}", connect_url);
 
     if (!ws_.connect(connect_url)) {
-        #ifdef DISCUSY_LOGGING
-        log("Failed to start a connection to {}, backing off", connect_url);
-        #endif
+        DISCUSY_LOG_CTX(log::level::warn, log::category::shard, log_ctx_, "Failed to start a connection to {}, backing off", connect_url);
         if (try_resume_) {
             ++consecutive_resume_failures_;
             if (consecutive_resume_failures_ >= 3) {
@@ -168,16 +160,12 @@ void shard::handle_ws_connect_ready() {
 
 void shard::handle_ws_close(const std::uint16_t code) {
     if (destructed_) return;
-    #ifdef DISCUSY_LOGGING
-    log("Websocket close: {}", code);
-    #endif
+    DISCUSY_LOG_CTX(log::level::info, log::category::shard, log_ctx_, "Websocket close: {}", code);
 
     stop_heartbeat();
 
     if (awaiting_connect_ready_) {
-        #ifdef DISCUSY_LOGGING
-        log("Close was ours, waiting for connect ready");
-        #endif
+        DISCUSY_LOG_CTX(log::level::debug, log::category::shard, log_ctx_, "Close was ours, waiting for connect ready");
         return;
     }
 
@@ -191,13 +179,11 @@ void shard::handle_ws_close(const std::uint16_t code) {
         case CloseCode::InvalidShard:
         case CloseCode::ShardingRequired:
         case CloseCode::InvalidApiVersion:
-            #ifdef DISCUSY_LOGGING
             if (static_cast<CloseCode>(code) == CloseCode::InvalidIntents) {
-                log("Invalid intents sent!");
+                DISCUSY_LOG_CTX(log::level::error, log::category::shard, log_ctx_, "Invalid intents sent!");
             } else if (static_cast<CloseCode>(code) == CloseCode::DisallowedIntents) {
-                log("Disallowed intents sent!");
+                DISCUSY_LOG_CTX(log::level::error, log::category::shard, log_ctx_, "Disallowed intents sent!");
             }
-            #endif
             fatal = true;
             break;
         case CloseCode::NotAuthenticated:
@@ -212,9 +198,7 @@ void shard::handle_ws_close(const std::uint16_t code) {
     }
 
     if (fatal) {
-        #ifdef DISCUSY_LOGGING
-        log("Fatal close code {}, shutting down shard.", +code);
-        #endif
+        DISCUSY_LOG_CTX(log::level::error, log::category::shard, log_ctx_, "Fatal close code {}, shutting down shard.", +code);
         stop();
         if (static_cast<CloseCode>(code) == CloseCode::ShardingRequired) {
             if (state_.sharding_required) state_.sharding_required->request_stop();
@@ -231,9 +215,7 @@ void shard::handle_ws_close(const std::uint16_t code) {
     if (should_resume) {
         ++consecutive_resume_failures_;
         if (consecutive_resume_failures_ >= 3) {
-            #ifdef DISCUSY_LOGGING
-            log("Multiple resume attempts failed ({}), forcing a new session", consecutive_resume_failures_);
-            #endif
+            DISCUSY_LOG_CTX(log::level::warn, log::category::shard, log_ctx_, "Multiple resume attempts failed ({}), forcing a new session", consecutive_resume_failures_);
             should_resume = false;
             consecutive_resume_failures_ = 0;
             session_id_.clear();
@@ -256,9 +238,7 @@ void shard::handle_ws_message(const std::string_view msg, bool) {
     if (destructed_) return;
     try {
         if (!inflater_.push(msg, decompressed_buffer_)) {
-            #ifdef DISCUSY_LOGGING
-            log("Zstd decompression failed, reconnecting");
-            #endif
+            DISCUSY_LOG_CTX(log::level::warn, log::category::shard, log_ctx_, "Zstd decompression failed, reconnecting");
             stop();
             reconnect(true, true);
             return;
@@ -272,23 +252,17 @@ void shard::handle_ws_message(const std::string_view msg, bool) {
         inflater_.reset();
         decompressed_buffer_.clear();
         decompressed_buffer_.shrink_to_fit();
-        #ifdef DISCUSY_LOGGING
-        log("on_message bad_alloc: {}", e.what());
-        #endif
+        DISCUSY_LOG_CTX(log::level::error, log::category::shard, log_ctx_, "on_message bad_alloc: {}", e.what());
         stop();
         reconnect(true, true);
     }
     #ifdef DISCUSY_LOGGING
     catch (const std::exception& e) {
-        log("on_message exception: {}", e.what());
+        DISCUSY_LOG_CTX(log::level::error, log::category::shard, log_ctx_, "on_message exception: {}", e.what());
     }
     #endif
     catch (...) {
-        #ifdef DISCUSY_LOGGING
-        log("on_message unknown exception");
-        #else
-        (void)0;
-        #endif
+        DISCUSY_LOG_CTX(log::level::error, log::category::shard, log_ctx_, "on_message unknown exception");
     }
 }
 
@@ -311,9 +285,7 @@ void shard::reconnect_internal() {
         const auto self = weak.lock();
         if (!self || self->destructed_ || (self->reconnect_timer_gen_ != gen)) return;
 
-        #ifdef DISCUSY_LOGGING
-        self->log("Reconnect timeout expired, attempting to reconnect...");
-        #endif
+        DISCUSY_LOG_CTX(log::level::warn, log::category::shard, self->log_ctx_, "Reconnect timeout expired, attempting to reconnect...");
 
         self->stop();
 
@@ -328,9 +300,7 @@ void shard::reconnect_internal() {
 void shard::reconnect(const bool try_resume, const bool force) {
     if (destructed_) return;
     if (reconnect_scheduled_ && !force) {
-        #ifdef DISCUSY_LOGGING
-        log("Reconnect already scheduled, not stacking another");
-        #endif
+        DISCUSY_LOG_CTX(log::level::debug, log::category::shard, log_ctx_, "Reconnect already scheduled, not stacking another");
         return;
     }
 
@@ -351,14 +321,10 @@ void shard::reconnect(const bool try_resume, const bool force) {
     reconnect_scheduled_ = true;
 
     if (delay.count() == 0) {
-        #ifdef DISCUSY_LOGGING
-        log("Re/connecting immediately");
-        #endif
+        DISCUSY_LOG_CTX(log::level::debug, log::category::shard, log_ctx_, "Re/connecting immediately");
         reconnect_internal();
     } else {
-        #ifdef DISCUSY_LOGGING
-        log("Re/connecting after: {}", delay);
-        #endif
+        DISCUSY_LOG_CTX(log::level::debug, log::category::shard, log_ctx_, "Re/connecting after: {}", delay);
         const auto gen = ++reconnect_timer_gen_;
         reconnect_timeout_timer_.expires_after(delay);
         reconnect_timeout_timer_.async_wait([weak = this->weak_from_this(), gen](const asio::ec_t ec) {
@@ -372,9 +338,7 @@ void shard::reconnect(const bool try_resume, const bool force) {
 
 // NOLINTNEXTLINE(readability-function-size)
 void shard::handle_gateway_payload(std::string& json_payload) {
-    #ifdef DISCUSY_LOGGING
-    log("Handle gateway payload: {}", json_payload);
-    #endif
+    DISCUSY_LOG_CTX(log::level::trace, log::category::shard, log_ctx_, "Handle gateway payload: {}", json_payload);
     if (json_payload.empty()) return;
 
     recieve_event::payload_base e{};
@@ -394,9 +358,7 @@ void shard::handle_gateway_payload(std::string& json_payload) {
                 return;
             }
 
-            #ifdef DISCUSY_LOGGING
-            log("HELLO interval={}",  hello.d.heartbeat_interval);
-            #endif
+            DISCUSY_LOG_CTX(log::level::debug, log::category::shard, log_ctx_, "HELLO interval={}", hello.d.heartbeat_interval);
             start_heartbeat(std::chrono::milliseconds{hello.d.heartbeat_interval});
 
             if (session_id_.empty()) { send_identify(); }
@@ -420,9 +382,7 @@ void shard::handle_gateway_payload(std::string& json_payload) {
         }
 
         case Opcode::Heartbeat: {
-            #ifdef DISCUSY_LOGGING
-            log("Recieved heartbeat from discord");
-            #endif
+            DISCUSY_LOG_CTX(log::level::trace, log::category::shard, log_ctx_, "Received heartbeat from discord");
             (void)send_heartbeat(false);
             break;
         }
@@ -478,9 +438,7 @@ void shard::handle_gateway_payload(std::string& json_payload) {
             DISCORD_GATEWAY_EVENTS
             #undef DISCUSY_X
                 default: {
-                    #ifdef DISCUSY_LOGGING
-                    log("Unknown dispatch recieved: {} -> How??? This shouldnt be possible", +*e.t);
-                    #endif
+                    DISCUSY_LOG_CTX(log::level::warn, log::category::shard, log_ctx_, "Unknown dispatch received: {} -> How??? This shouldnt be possible", +*e.t);
                     break;
                 }
             }
@@ -488,9 +446,7 @@ void shard::handle_gateway_payload(std::string& json_payload) {
         }
 
         default: {
-            #ifdef DISCUSY_LOGGING
-            log("Unknown opcode recieved: {}", +e.op);
-            #endif
+            DISCUSY_LOG_CTX(log::level::warn, log::category::shard, log_ctx_, "Unknown opcode received: {}", +e.op);
             break;
         }
     }
@@ -512,9 +468,7 @@ void shard::send_identify() {
         return;
     }
 
-    #ifdef DISCUSY_LOGGING
-    log("Sent IDENTIFY: {}", out);
-    #endif
+    DISCUSY_LOG_CTX(log::level::trace, log::category::shard, log_ctx_, "Sent IDENTIFY: {}", out);
     ws_.send(std::move(out), is_binary_payload);
 }
 
@@ -531,9 +485,7 @@ void shard::send_resume() {
         return;
     }
 
-    #ifdef DISCUSY_LOGGING
-    log("Sent RESUME: {}", out);
-    #endif
+    DISCUSY_LOG_CTX(log::level::trace, log::category::shard, log_ctx_, "Sent RESUME: {}", out);
     ws_.send(std::move(out), is_binary_payload);
 }
 
@@ -560,9 +512,7 @@ bool shard::send_heartbeat(const bool check_ack) {
         return false;
     }
 
-    #ifdef DISCUSY_LOGGING
-    log("Sent heartbeat: {}", out);
-    #endif
+    DISCUSY_LOG_CTX(log::level::trace, log::category::shard, log_ctx_, "Sent heartbeat: {}", out);
     if (check_ack) recieved_heartbeat_ack_ = false;
     ws_.send(std::move(out), is_binary_payload);
     return true;
@@ -623,9 +573,7 @@ void shard::handle_ready(const recieve_event::ready& d) {
     consecutive_resume_failures_ = 0;
     try_resume_ = true;
 
-    #ifdef DISCUSY_LOGGING
-    log("READY app_id={}", state_.application_id);
-    #endif
+    DISCUSY_LOG_CTX(log::level::info, log::category::shard, log_ctx_, "READY app_id={}", state_.application_id);
 
     ws_.resume();
 
@@ -645,9 +593,7 @@ void shard::handle_resumed(const recieve_event::resumed&) {
     reconnect_backoff_time_ = std::chrono::milliseconds{0};
     consecutive_resume_failures_ = 0;
     try_resume_ = true;
-    #ifdef DISCUSY_LOGGING
-    log("RESUMED");
-    #endif
+    DISCUSY_LOG_CTX(log::level::info, log::category::shard, log_ctx_, "RESUMED");
     ws_.resume();
 }
 

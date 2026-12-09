@@ -62,9 +62,7 @@ std::string generate_route_key(const http::method m, std::string_view path) {
         }
     }
 
-    #ifdef DISCUSY_LOGGING
-    log::Logger{}("Route key {} for path {}", route_key, path);
-    #endif
+    DISCUSY_LOG(log::level::trace, log::category::http, "Route key {} for path {}", route_key, path);
 
     return route_key;
 }
@@ -418,9 +416,7 @@ struct http_client_callback::request_state {
     }
 
     void start(std::shared_ptr<request_state> self_ptr) {
-        #ifdef DISCUSY_LOGGING
-        log::Logger{}("Making request to {} with body {} and headers {}", url, body, req_headers);
-        #endif
+        DISCUSY_LOG(log::level::trace, log::category::http, "Making request to {} with body {} and headers {}", url, body, req_headers);
 
         if (is_cancelled()) { operation_cancelled(std::move(self_ptr)); return; }
 
@@ -500,9 +496,7 @@ struct http_client_callback::request_state {
 
         if (!skip_pool) {
             if (auto conn = self->checkout_connection(host, port, is_ssl)) {
-                #ifdef DISCUSY_LOGGING
-                log::Logger{}("Re-using connection for request: {}", url);
-                #endif
+                DISCUSY_LOG(log::level::trace, log::category::http, "Re-using connection for request: {}", url);
 
                 buffer = std::move(conn->buffer);
                 is_reused = true;
@@ -537,9 +531,7 @@ struct http_client_callback::request_state {
             }
         }
 
-        #ifdef DISCUSY_LOGGING
-        log::Logger{}("Making new connection for request: {}", url);
-        #endif
+        DISCUSY_LOG(log::level::debug, log::category::http, "Making new connection for request: {}", url);
         is_reused = false;
         skip_pool = false;
         buffer.clear();
@@ -586,9 +578,7 @@ struct http_client_callback::request_state {
                                     ptr->finish(std::move(self_ptr), boost::asio::error::timed_out);
                                     return;
                                 }
-                                #ifdef DISCUSY_LOGGING
-                                log::Logger{}("[http_client] resolve error for {}: {} ({})", ptr->host, res_ec.message(), res_ec.value());
-                                #endif
+                                DISCUSY_LOG(log::level::warn, log::category::http, "Resolve error for {}: {} ({})", ptr->host, res_ec.message(), res_ec.value());
                                 ptr->finish(std::move(self_ptr), res_ec);
                                 return;
                             }
@@ -623,9 +613,7 @@ struct http_client_callback::request_state {
                                 ptr->finish(std::move(self_ptr), boost::asio::error::timed_out);
                                 return;
                             }
-                            #ifdef DISCUSY_LOGGING
-                            log::Logger{}("[http_client] connect error to {}:{}: {} ({})", ptr->host, ptr->port, conn_ec.message(), conn_ec.value());
-                            #endif
+                            DISCUSY_LOG(log::level::warn, log::category::http, "Connect error to {}:{}: {} ({})", ptr->host, ptr->port, conn_ec.message(), conn_ec.value());
                             ptr->finish(std::move(self_ptr), conn_ec);
                             return;
                         }
@@ -668,9 +656,7 @@ struct http_client_callback::request_state {
                                 ptr->finish(std::move(self_ptr), boost::asio::error::timed_out);
                                 return;
                             }
-                            #ifdef DISCUSY_LOGGING
-                            log::Logger{}("[http_client] handshake error with {}: {} ({})", ptr->host, hs_ec.message(), hs_ec.value());
-                            #endif
+                            DISCUSY_LOG(log::level::warn, log::category::http, "Handshake error with {}: {} ({})", ptr->host, hs_ec.message(), hs_ec.value());
                             ptr->finish(std::move(self_ptr), hs_ec);
                             return;
                         }
@@ -883,9 +869,7 @@ struct http_client_callback::request_state {
                         }
 
                         if (is_ssl && !next_url->is_ssl && !opts.allow_http_downgrade) {
-                            #ifdef DISCUSY_LOGGING
-                            log::Logger{}("[http_client] Prevented HTTPS to HTTP downgrade redirect from {} to {}", url, resolved_url.buffer());
-                            #endif
+                            DISCUSY_LOG(log::level::warn, log::category::http, "Prevented HTTPS to HTTP downgrade redirect from {} to {}", url, resolved_url.buffer());
                             finish(std::move(self_ptr), boost::asio::error::no_permission);
                             return;
                         }
@@ -988,9 +972,7 @@ struct http_client_callback::request_state {
                 self->rate_limiter_.update(route_key, res);
 
                 if (status == 429) {
-                    #ifdef DISCUSY_LOGGING
-                    log::Logger{}("429 Rate limit hit for request: {}", url);
-                    #endif
+                    DISCUSY_LOG(log::level::warn, log::category::http, "429 Rate limit hit for request: {}", url);
 
                     const auto delay = self->rate_limiter_.handle_429(res.body());
 
@@ -1006,14 +988,10 @@ struct http_client_callback::request_state {
                     return;
                 }
             }
-            #ifdef DISCUSY_LOGGING
-            log::Logger{}("Request to {} with body:\n{}", url, res.body());
-            #endif
+            DISCUSY_LOG(log::level::trace, log::category::http, "Request to {} with body:\n{}", url, res.body());
         }
 
-        #ifdef DISCUSY_LOGGING
-        log::Logger{}("Successful request to {} with code: {}", url, status);
-        #endif
+        DISCUSY_LOG(log::level::debug, log::category::http, "Successful request to {} with code: {}", url, status);
 
         http::response final_resp{
             .status_code = static_cast<int>(status),

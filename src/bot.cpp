@@ -324,6 +324,10 @@ config bot::setup_cfg(const std::filesystem::path& cfg_path, opt<send_event::upd
 }
 
 void bot::construct() {
+    if (cfg_.log_filter && !cfg_.log_filter->empty()) {
+        (void)log::apply_filter(*cfg_.log_filter);
+    }
+
     state_.bot_ptr = this;
     state_.gateway_callbacks.set_bot(this);
 
@@ -372,16 +376,14 @@ void bot::worker() {
         }
         #ifdef DISCUSY_LOGGING
         catch (const std::exception& e) {
-            log("Io context worker error: {}", e.what());
+            DISCUSY_LOG(log::level::error, log::category::bot, "Io context worker error: {}", e.what());
             if (io_ctx->stopped()) break;
             std::this_thread::sleep_for(std::chrono::milliseconds{100});
             io_ctx->restart();
         }
         #endif
         catch (...) {
-            #ifdef DISCUSY_LOGGING
-            log("Io context worker unknown error");
-            #endif
+            DISCUSY_LOG(log::level::error, log::category::bot, "Io context worker unknown error");
             if (io_ctx->stopped()) break;
             std::this_thread::sleep_for(std::chrono::milliseconds{100});
             io_ctx->restart();
@@ -403,9 +405,7 @@ void bot::sharding_required() {
 }
 
 void bot::start_shards() {
-    #ifdef DISCUSY_LOGGING
-    log("Starting shards");
-    #endif
+    DISCUSY_LOG(log::level::info, log::category::bot, "Starting shards");
 
     shards_stop_requested.store(false);
 
@@ -413,9 +413,7 @@ void bot::start_shards() {
         auto [ec, resp] = co_await api.get_gateway_bot(token::as_tuple(token::deferred));
 
         if (ec || !resp) {
-            #ifdef DISCUSY_LOGGING
-            log("Failed to get bot params: {}", resp.error());
-            #endif
+            DISCUSY_LOG(log::level::error, log::category::bot, "Failed to get bot params: {}", resp.error());
             this->stop();
             co_return;
         }
@@ -424,18 +422,14 @@ void bot::start_shards() {
 
         state_.gateway_url = ulp::str::concat_strings(bot_info.url, "/", urls::GATEWAY_QUERY_PARAMS);
 
-        #ifdef DISCUSY_LOGGING
-        log("Total shards: {}", bot_info.shards);
-        log("Remaining launches: {}", bot_info.session_start_limit.remaining);
-        log("Launches reset after: {}ms", bot_info.session_start_limit.reset_after);
-        log("Gateway URL: {}", state_.gateway_url);
-        #endif
+        DISCUSY_LOG(log::level::info, log::category::bot, "Total shards: {}", bot_info.shards);
+        DISCUSY_LOG(log::level::debug, log::category::bot, "Remaining launches: {}", bot_info.session_start_limit.remaining);
+        DISCUSY_LOG(log::level::debug, log::category::bot, "Launches reset after: {}ms", bot_info.session_start_limit.reset_after);
+        DISCUSY_LOG(log::level::debug, log::category::bot, "Gateway URL: {}", state_.gateway_url);
 
         if (bot_info.session_start_limit.remaining < bot_info.shards) {
-            #ifdef DISCUSY_LOGGING
-            log("Not enough remaining session starts. Waiting {}ms before launching.",
+            DISCUSY_LOG(log::level::warn, log::category::bot, "Not enough remaining session starts. Waiting {}ms before launching.",
                 bot_info.session_start_limit.reset_after);
-            #endif
 
             ctx::io_context::executor_timer_t timer{io_ctx.executor_, std::chrono::milliseconds{bot_info.session_start_limit.reset_after}};
             co_await timer.async_wait();
@@ -447,23 +441,17 @@ void bot::start_shards() {
                                                     ? bot_info.session_start_limit.max_concurrency
                                                     : 1;
 
-        #ifdef DISCUSY_LOGGING
-        log("Shard start concurrency: {}", max_concurrency);
-        #endif
+        DISCUSY_LOG(log::level::debug, log::category::bot, "Shard start concurrency: {}", max_concurrency);
 
         state_.sharding_required_cb.emplace(state_.sharding_required->get_token(), [this] {
-            #ifdef DISCUSY_LOGGING
-            log("Sharding required callback");
-            #endif
+            DISCUSY_LOG(log::level::warn, log::category::bot, "Sharding required callback");
             io_ctx.post([this] {
                 sharding_required();
             });
         });
 
         state_.fatal_error_cb.emplace(state_.fatal_error->get_token(), [this] {
-            #ifdef DISCUSY_LOGGING
-            log("Fatal error callback");
-            #endif
+            DISCUSY_LOG(log::level::error, log::category::bot, "Fatal error callback");
             io_ctx.post([this] {
                 stop();
             });
@@ -511,9 +499,7 @@ void bot::start_shards() {
             for (decltype(bot_info.shards) j = i; (j < upto) && (j < total_shards); ++j) {
                 if (shards_stop_requested.load()) break;
 
-                #ifdef DISCUSY_LOGGING
-                log("Starting shard: {}", j);
-                #endif
+                DISCUSY_LOG(log::level::info, log::category::bot, "Starting shard: {}", j);
 
                 auto s = std::make_shared<shard>(io_ctx, j, total_shards, cfg_, state_);
                 s->start();
@@ -556,9 +542,7 @@ void bot::setup_clients(const bool wait) {
 }
 
 void bot::stop_shards() {
-    #ifdef DISCUSY_LOGGING
-    log("Stopping shards");
-    #endif
+    DISCUSY_LOG(log::level::info, log::category::bot, "Stopping shards");
     shards_stop_requested.store(true);
     {
     const std::scoped_lock lock{shards_mutex};
@@ -594,9 +578,7 @@ void bot::stop_shards() {
 }
 
 void bot::stop_workers() {
-    #ifdef DISCUSY_LOGGING
-    log("Stopping workers");
-    #endif
+    DISCUSY_LOG(log::level::debug, log::category::bot, "Stopping workers");
     if (work_guard) {
         work_guard->reset();
         work_guard.reset();
@@ -621,9 +603,7 @@ void bot::route_evacuated_payload(std::string&& payload) {
     }
 
     if (!obj.d.is_object()) {
-        #ifdef DISCUSY_LOGGING
-        log("Object in route_evacuated_payload isn't object??\n{}", payload);
-        #endif
+        DISCUSY_LOG(log::level::warn, log::category::bot, "Object in route_evacuated_payload isn't object??\n{}", payload);
         return;
     }
 
@@ -674,9 +654,7 @@ void bot::route_evacuated_payload(std::string&& payload) {
 
     if ((!guild_id && guild_ids.empty()) || (guild_id && !guild_ids.empty())) {
         // how?
-        #ifdef DISCUSY_LOGGING
-        log("Object in route_evacuated_payload has no guild id or guild ids, or has both??\n{}", payload);
-        #endif
+        DISCUSY_LOG(log::level::warn, log::category::bot, "Object in route_evacuated_payload has no guild id or guild ids, or has both??\n{}", payload);
         return;
     }
 
