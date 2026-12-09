@@ -2,7 +2,7 @@
 
 A modern, high-performance and stable C++23 Discord bot library built around **Boost.Asio** for its networking, asynchronous model and coroutine support.
 
-All of the bot facing Discord API is covered and accessible, with types matching it identically for documentation re-usability. Up to date with [discord-api-docs](https://github.com/discord/discord-api-docs) commit [`bb64849`](https://github.com/discord/discord-api-docs/commit/bb6484953b729f0ce67e80caa5509e9ec25796ae).
+All of the bot facing Discord API is covered and accessible, with types matching it identically for documentation re-usability. Up to date with [discord-api-docs](https://github.com/discord/discord-api-docs) commit [`7333239`](https://github.com/discord/discord-api-docs/commit/73332395c38e7aa0de62170c8460f419785dc2e1).
 
 ## Features
 - Discord API v10 with [zstd](https://github.com/facebook/zstd) + voice API v8 with [DAVE](https://github.com/discord/libdave)

@@ -750,7 +750,7 @@ struct image_data {
 };
 
 enum class image_format : std::uint8_t {
-    png, jpeg, webp, gif, lottie,
+    png, jpeg, webp, gif, lottie, avif,
 };
 
 namespace cdn {
@@ -766,6 +766,7 @@ inline constexpr std::uint64_t STICKER_PACK_BANNER_APPLICATION_ID = 710982414301
         case image_format::webp:   return ".webp";
         case image_format::gif:    return ".gif";
         case image_format::lottie: return ".json";
+        case image_format::avif:   return ".avif";
     }
     return ".png";
 }
@@ -775,8 +776,9 @@ inline constexpr std::uint8_t FMT_JPEG   = 1ULL << 1;
 inline constexpr std::uint8_t FMT_WEBP   = 1ULL << 2;
 inline constexpr std::uint8_t FMT_GIF    = 1ULL << 3;
 inline constexpr std::uint8_t FMT_LOTTIE = 1ULL << 4;
+inline constexpr std::uint8_t FMT_AVIF   = 1ULL << 5;
 
-inline constexpr std::uint8_t FMT_STATIC = FMT_PNG | FMT_JPEG | FMT_WEBP;
+inline constexpr std::uint8_t FMT_STATIC = FMT_PNG | FMT_JPEG | FMT_WEBP | FMT_AVIF;
 inline constexpr std::uint8_t FMT_ANIMATED = FMT_STATIC | FMT_GIF;
 
 [[nodiscard]] constexpr std::uint8_t format_bit(const image_format f) noexcept {
@@ -927,7 +929,7 @@ private:
                 add("size", ulp::str::to_fixed_str(*opts.size));
             }
         }
-        if (opts.animated && fmt == image_format::webp && is_animated()) {
+        if (opts.animated && (fmt == image_format::webp || fmt == image_format::avif) && is_animated()) {
             add("animated", "true");
         }
 
