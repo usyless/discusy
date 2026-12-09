@@ -36,7 +36,9 @@ A compiler supporting C++23 and at least meeting [Glaze's](https://github.com/st
 - Linux
     - Dependencies: `openssl`, `io_uring` if asynchronous file reading is used, can also enable it for networking
 - Windows
-    - Works out of the box with the bundled OpenSSL 4.0.1 (make sure to copy its dll's into your build directory), you can also provide your own
+    - If using MSVC, will download strawberry perl and nasm and the currently set version of openssl and build it during the first configure
+    - Otherwise it works out of the box with the bundled OpenSSL 4.0.1 (make sure to copy its dll's into your build directory), you can also provide your own
+    - You can copy the dll's using `discusy_copy_openssl_dlls`
 - MacOS
     - Dependencies: `openssl`
     - Untested, but should likely work as it is mostly platform-agnostic

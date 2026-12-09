@@ -218,7 +218,6 @@ if(MSVC AND DISCUSY_BUILD_OPENSSL AND NOT _discusy_user_openssl_root)
                     "${_openssl_target}"
                     enable-static-vcruntime
                     no-comp
-                    no-deprecated
                     no-apps
                     no-legacy
                     no-tests
