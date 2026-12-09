@@ -384,6 +384,7 @@ namespace presence {
     };
 
     struct activity {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         std::string name{};
         activity_type type{};
         opt<std::string> url{};
@@ -402,6 +403,31 @@ namespace presence {
         opt<bool> instance{};
         opt<flags_t<activity_flags>> flags{};
         opt<std::vector<activity_button>> buttons{};
+
+        // NOTE: Keep in sync with `activity` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = activity;
+            static constexpr auto value = glz::object(
+                "name", &T::name,
+                "type", &T::type,
+                "url", &T::url,
+                "created_at", &T::created_at,
+                "timestamps", &T::timestamps,
+                "application_id", &T::application_id,
+                "status_display_type", &T::status_display_type,
+                "details", &T::details,
+                "details_url", &T::details_url,
+                "state", &T::state,
+                "state_url", &T::state_url,
+                "emoji", &T::emoji,
+                "party", &T::party,
+                "assets", &T::assets,
+                "secrets", &T::secrets,
+                "instance", &T::instance,
+                "flags", &T::flags,
+                "buttons", &T::buttons
+            );
+        };
 
         decltype(auto) set_name(this auto&& self, std::string n) {
             if (self.type == activity_type::custom) {
@@ -581,6 +607,7 @@ namespace guilds {
     using guild_member_remove = guild_ban_add;
 
     struct guild_member_update {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         snowflake guild_id{};
         std::vector<snowflake> roles{};
         discusy::user::user user{};
@@ -595,6 +622,27 @@ namespace guilds {
         opt<timestamp> communication_disabled_until{};
         opt<discusy::user::avatar_decoration_data> avatar_decoration_data{};
         opt<discusy::user::collectibles> collectibles{};
+
+        // NOTE: Keep in sync with `guild_member_update` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = guild_member_update;
+            static constexpr auto value = glz::object(
+                "guild_id", &T::guild_id,
+                "roles", &T::roles,
+                "user", &T::user,
+                "nick", &T::nick,
+                "avatar", &T::avatar,
+                "banner", &T::banner,
+                "joined_at", &T::joined_at,
+                "premium_since", &T::premium_since,
+                "deaf", &T::deaf,
+                "mute", &T::mute,
+                "pending", &T::pending,
+                "communication_disabled_until", &T::communication_disabled_until,
+                "avatar_decoration_data", &T::avatar_decoration_data,
+                "collectibles", &T::collectibles
+            );
+        };
     };
 
     struct guild_members_chunk {
@@ -666,6 +714,7 @@ using namespace integrations;
 
 namespace invites {
     struct invite_create {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         snowflake channel_id{};
         std::string code{};
         timestamp created_at{};
@@ -680,6 +729,27 @@ namespace invites {
         integer uses{};
         opt<timestamp> expires_at{};
         opt<std::vector<snowflake>> role_ids{};
+
+        // NOTE: Keep in sync with `invite_create` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = invite_create;
+            static constexpr auto value = glz::object(
+                "channel_id", &T::channel_id,
+                "code", &T::code,
+                "created_at", &T::created_at,
+                "guild_id", &T::guild_id,
+                "inviter", &T::inviter,
+                "max_age", &T::max_age,
+                "max_uses", &T::max_uses,
+                "target_type", &T::target_type,
+                "target_user", &T::target_user,
+                "target_application", &T::target_application,
+                "temporary", &T::temporary,
+                "uses", &T::uses,
+                "expires_at", &T::expires_at,
+                "role_ids", &T::role_ids
+            );
+        };
     };
 
     struct invite_delete {

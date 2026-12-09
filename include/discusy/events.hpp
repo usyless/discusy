@@ -227,6 +227,7 @@ namespace user {
 
     // User object
     struct user {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         // The user's id
         snowflake id{};
         // The user's username, not unique across the platform
@@ -268,6 +269,33 @@ namespace user {
 
         // for message create
         opt<std::shared_ptr<guild::guild_member>> member{};
+
+        // NOTE: Keep in sync with `user` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = user;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "username", &T::username,
+                "discriminator", &T::discriminator,
+                "global_name", &T::global_name,
+                "avatar", &T::avatar,
+                "bot", &T::bot,
+                "system", &T::system,
+                "mfa_enabled", &T::mfa_enabled,
+                "banner", &T::banner,
+                "accent_color", &T::accent_color,
+                "locale", &T::locale,
+                "verified", &T::verified,
+                "email", &T::email,
+                "flags", &T::flags,
+                "premium_type", &T::premium_type,
+                "public_flags", &T::public_flags,
+                "avatar_decoration_data", &T::avatar_decoration_data,
+                "collectibles", &T::collectibles,
+                "primary_guild", &T::primary_guild,
+                "member", &T::member
+            );
+        };
 
         static user create(snowflake id_ = {}, std::string username_ = {}, std::string discriminator_ = {}) {
             return user{
@@ -517,6 +545,7 @@ namespace permissions {
     };
 
     struct role {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         snowflake id{};
         std::string name{};
         integer color{};
@@ -530,6 +559,26 @@ namespace permissions {
         bool mentionable{};
         opt<role_tags> tags{};
         flags_t<role_flags> flags{};
+
+        // NOTE: Keep in sync with `role` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = role;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "name", &T::name,
+                "color", &T::color,
+                "colors", &T::colors,
+                "hoist", &T::hoist,
+                "icon", &T::icon,
+                "unicode_emoji", &T::unicode_emoji,
+                "position", &T::position,
+                "permissions", &T::permissions,
+                "managed", &T::managed,
+                "mentionable", &T::mentionable,
+                "tags", &T::tags,
+                "flags", &T::flags
+            );
+        };
 
         static role create(snowflake id_ = {}, std::string name_ = {}, integer color_ = 0, permissions_t permissions_ = {}) {
             return role{
@@ -620,6 +669,7 @@ namespace guild {
     };
 
     struct integration {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         snowflake id{};
         std::string name{};
         std::string type{};
@@ -636,6 +686,29 @@ namespace guild {
         opt<bool> revoked{};
         opt<integration_application> application{};
         opt<std::vector<std::string>> scopes{};
+
+        // NOTE: Keep in sync with `integration` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = integration;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "name", &T::name,
+                "type", &T::type,
+                "enabled", &T::enabled,
+                "syncing", &T::syncing,
+                "role_id", &T::role_id,
+                "enable_emoticons", &T::enable_emoticons,
+                "expire_behavior", &T::expire_behavior,
+                "expire_grace_period", &T::expire_grace_period,
+                "user", &T::user,
+                "account", &T::account,
+                "synced_at", &T::synced_at,
+                "subscriber_count", &T::subscriber_count,
+                "revoked", &T::revoked,
+                "application", &T::application,
+                "scopes", &T::scopes
+            );
+        };
 
         static integration create(snowflake id_ = {}, std::string name_ = {}, std::string type_ = {}) {
             return integration{
@@ -809,6 +882,7 @@ namespace guild {
     };
 
     struct guild_member {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<user::user> user{};
         opt<std::string> nick{};
         opt<guild_member_avatar_hash> avatar{};
@@ -824,6 +898,28 @@ namespace guild {
         opt<timestamp> communication_disabled_until{};
         opt<user::avatar_decoration_data> avatar_decoration_data{};
         opt<user::collectibles> collectibles{};
+
+        // NOTE: Keep in sync with `guild_member` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = guild_member;
+            static constexpr auto value = glz::object(
+                "user", &T::user,
+                "nick", &T::nick,
+                "avatar", &T::avatar,
+                "banner", &T::banner,
+                "roles", &T::roles,
+                "joined_at", &T::joined_at,
+                "premium_since", &T::premium_since,
+                "deaf", &T::deaf,
+                "mute", &T::mute,
+                "flags", &T::flags,
+                "pending", &T::pending,
+                "permissions", &T::permissions,
+                "communication_disabled_until", &T::communication_disabled_until,
+                "avatar_decoration_data", &T::avatar_decoration_data,
+                "collectibles", &T::collectibles
+            );
+        };
 
         static guild_member create(opt<user::user> user_ = {}, std::vector<snowflake> roles_ = {}) {
             return guild_member{.user = std::move(user_), .roles = std::move(roles_)};
@@ -1074,6 +1170,7 @@ namespace guild {
     };
 
     struct guild {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         snowflake id{};
         std::string name{};
         opt<discusy::guild_icon_hash> icon{};
@@ -1118,6 +1215,57 @@ namespace guild {
         bool premium_progress_bar_enabled{};
         opt<snowflake> safety_alerts_channel_id{};
         opt<discusy::guild::incidents_data> incidents_data{};
+
+        // NOTE: Keep in sync with `guild` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = guild;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "name", &T::name,
+                "icon", &T::icon,
+                "icon_hash", &T::icon_hash,
+                "splash", &T::splash,
+                "discovery_splash", &T::discovery_splash,
+                "owner", &T::owner,
+                "owner_id", &T::owner_id,
+                "permissions", &T::permissions,
+                "region", &T::region,
+                "afk_channel_id", &T::afk_channel_id,
+                "afk_timeout", &T::afk_timeout,
+                "widget_enabled", &T::widget_enabled,
+                "widget_channel_id", &T::widget_channel_id,
+                "verification_level", &T::verification_level,
+                "default_message_notifications", &T::default_message_notifications,
+                "explicit_content_filter", &T::explicit_content_filter,
+                "roles", &T::roles,
+                "emojis", &T::emojis,
+                "features", &T::features,
+                "mfa_level", &T::mfa_level,
+                "application_id", &T::application_id,
+                "system_channel_id", &T::system_channel_id,
+                "system_channel_flags", &T::system_channel_flags,
+                "rules_channel_id", &T::rules_channel_id,
+                "max_presences", &T::max_presences,
+                "max_members", &T::max_members,
+                "vanity_url_code", &T::vanity_url_code,
+                "description", &T::description,
+                "banner", &T::banner,
+                "premium_tier", &T::premium_tier,
+                "premium_subscription_count", &T::premium_subscription_count,
+                "preferred_locale", &T::preferred_locale,
+                "public_updates_channel_id", &T::public_updates_channel_id,
+                "max_video_channel_users", &T::max_video_channel_users,
+                "max_stage_video_channel_users", &T::max_stage_video_channel_users,
+                "approximate_member_count", &T::approximate_member_count,
+                "approximate_presence_count", &T::approximate_presence_count,
+                "welcome_screen", &T::welcome_screen,
+                "nsfw_level", &T::nsfw_level,
+                "stickers", &T::stickers,
+                "premium_progress_bar_enabled", &T::premium_progress_bar_enabled,
+                "safety_alerts_channel_id", &T::safety_alerts_channel_id,
+                "incidents_data", &T::incidents_data
+            );
+        };
 
         static guild create(snowflake id_ = {}, std::string name_ = {}) {
             return guild{.id = id_, .name = std::move(name_)};
@@ -1464,6 +1612,7 @@ namespace channel {
     };
 
     struct channel {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         snowflake id{};
         channel_type type{};
         opt<snowflake> guild_id{};
@@ -1500,6 +1649,49 @@ namespace channel {
         opt<integer> default_thread_rate_limit_per_user{};
         opt<sort_order_type> default_sort_order{};
         opt<forum_layout_type> default_forum_layout{};
+
+        // NOTE: Keep in sync with `channel` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = channel;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "type", &T::type,
+                "guild_id", &T::guild_id,
+                "position", &T::position,
+                "permission_overwrites", &T::permission_overwrites,
+                "name", &T::name,
+                "topic", &T::topic,
+                "nsfw", &T::nsfw,
+                "last_message_id", &T::last_message_id,
+                "bitrate", &T::bitrate,
+                "user_limit", &T::user_limit,
+                "rate_limit_per_user", &T::rate_limit_per_user,
+                "recipients", &T::recipients,
+                "icon", &T::icon,
+                "owner_id", &T::owner_id,
+                "application_id", &T::application_id,
+                "managed", &T::managed,
+                "parent_id", &T::parent_id,
+                "last_pin_timestamp", &T::last_pin_timestamp,
+                "rtc_region", &T::rtc_region,
+                "video_quality_mode", &T::video_quality_mode,
+                "message_count", &T::message_count,
+                "member_count", &T::member_count,
+                "thread_metadata", &T::thread_metadata,
+                "member", &T::member,
+                "default_auto_archive_duration", &T::default_auto_archive_duration,
+                "permissions", &T::permissions,
+                "app_permissions", &T::app_permissions,
+                "flags", &T::flags,
+                "total_message_sent", &T::total_message_sent,
+                "available_tags", &T::available_tags,
+                "applied_tags", &T::applied_tags,
+                "default_reaction_emoji", &T::default_reaction_emoji,
+                "default_thread_rate_limit_per_user", &T::default_thread_rate_limit_per_user,
+                "default_sort_order", &T::default_sort_order,
+                "default_forum_layout", &T::default_forum_layout
+            );
+        };
 
         static channel create(snowflake id_ = {}, channel_type type_ = channel_type::GUILD_TEXT) noexcept {
             return channel{.id = id_, .type = type_};
@@ -1804,6 +1996,7 @@ namespace application {
     };
 
     struct application {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         snowflake id{};
         std::string name{};
         opt<application_icon_hash> icon{};
@@ -1837,6 +2030,46 @@ namespace application {
         opt<discusy::application::install_params> install_params{};
         opt<std::unordered_map<application_integration_type, integration_type_config>> integration_types_config{};
         opt<std::string> custom_install_url{};
+
+        // NOTE: Keep in sync with `application` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = application;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "name", &T::name,
+                "icon", &T::icon,
+                "description", &T::description,
+                "rpc_origins", &T::rpc_origins,
+                "bot_public", &T::bot_public,
+                "bot_require_code_grant", &T::bot_require_code_grant,
+                "bot", &T::bot,
+                "terms_of_service_url", &T::terms_of_service_url,
+                "privacy_policy_url", &T::privacy_policy_url,
+                "owner", &T::owner,
+                "verify_key", &T::verify_key,
+                "team", &T::team,
+                "guild_id", &T::guild_id,
+                "guild", &T::guild,
+                "primary_sku_id", &T::primary_sku_id,
+                "slug", &T::slug,
+                "cover_image", &T::cover_image,
+                "flags", &T::flags,
+                "flags_new", &T::flags_new,
+                "approximate_guild_count", &T::approximate_guild_count,
+                "approximate_user_install_count", &T::approximate_user_install_count,
+                "approximate_user_authorization_count", &T::approximate_user_authorization_count,
+                "redirect_uris", &T::redirect_uris,
+                "interactions_endpoint_url", &T::interactions_endpoint_url,
+                "role_connections_verification_url", &T::role_connections_verification_url,
+                "event_webhooks_url", &T::event_webhooks_url,
+                "event_webhooks_status", &T::event_webhooks_status,
+                "event_webhooks_types", &T::event_webhooks_types,
+                "tags", &T::tags,
+                "install_params", &T::install_params,
+                "integration_types_config", &T::integration_types_config,
+                "custom_install_url", &T::custom_install_url
+            );
+        };
 
         static application create(snowflake id_ = {}, std::string name_ = {}, std::string description_ = {}) {
             return application{
@@ -2182,6 +2415,7 @@ namespace application_commands {
     };
 
     struct application_command_option {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         application_command_option_type type{};
         std::string name{};
         opt<std::unordered_map<std::string, std::string>> name_localizations{};
@@ -2197,6 +2431,28 @@ namespace application_commands {
         opt<std::uint16_t> max_length{};
         opt<bool> autocomplete{};
         opt<std::vector<std::string>> file_types{};
+
+        // NOTE: Keep in sync with `application_command_option` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = application_command_option;
+            static constexpr auto value = glz::object(
+                "type", &T::type,
+                "name", &T::name,
+                "name_localizations", &T::name_localizations,
+                "description", &T::description,
+                "description_localizations", &T::description_localizations,
+                "required", &T::required,
+                "choices", &T::choices,
+                "options", &T::options,
+                "channel_types", &T::channel_types,
+                "min_value", &T::min_value,
+                "max_value", &T::max_value,
+                "min_length", &T::min_length,
+                "max_length", &T::max_length,
+                "autocomplete", &T::autocomplete,
+                "file_types", &T::file_types
+            );
+        };
 
         static application_command_option create(application_command_option_type type_ = application_command_option_type::STRING, std::string name_ = {}, std::string description_ = {}) {
             return application_command_option{
@@ -2295,6 +2551,7 @@ namespace application_commands {
     };
 
     struct application_command {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         snowflake id{};
         opt<application_command_type> type{};
         snowflake application_id{};
@@ -2312,6 +2569,30 @@ namespace application_commands {
         opt<std::vector<interaction::interaction_context_type>> contexts{};
         snowflake version{};
         opt<entry_point_command_handler_types> handler{};
+
+        // NOTE: Keep in sync with `application_command` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = application_command;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "type", &T::type,
+                "application_id", &T::application_id,
+                "guild_id", &T::guild_id,
+                "name", &T::name,
+                "name_localizations", &T::name_localizations,
+                "description", &T::description,
+                "description_localizations", &T::description_localizations,
+                "options", &T::options,
+                "default_member_permissions", &T::default_member_permissions,
+                "dm_permission", &T::dm_permission,
+                "default_permission", &T::default_permission,
+                "nsfw", &T::nsfw,
+                "integration_types", &T::integration_types,
+                "contexts", &T::contexts,
+                "version", &T::version,
+                "handler", &T::handler
+            );
+        };
 
         [[nodiscard]] std::string mention(this const auto& self) {
             return ulp::str::concat_strings("</", self.name, ":", self.id.stack_str(), ">");
@@ -2531,6 +2812,7 @@ namespace audit_log {
     };
 
     struct optional_audit_entry_info {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<snowflake> application_id{};
         opt<std::string> auto_moderation_rule_name{};
         opt<std::string> auto_moderation_rule_trigger_type{};
@@ -2544,6 +2826,26 @@ namespace audit_log {
         opt<std::string> type{};
         opt<std::string> integration_type{};
         opt<std::string> status{};
+
+        // NOTE: Keep in sync with `optional_audit_entry_info` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = optional_audit_entry_info;
+            static constexpr auto value = glz::object(
+                "application_id", &T::application_id,
+                "auto_moderation_rule_name", &T::auto_moderation_rule_name,
+                "auto_moderation_rule_trigger_type", &T::auto_moderation_rule_trigger_type,
+                "channel_id", &T::channel_id,
+                "count", &T::count,
+                "delete_member_days", &T::delete_member_days,
+                "id", &T::id,
+                "members_removed", &T::members_removed,
+                "message_id", &T::message_id,
+                "role_name", &T::role_name,
+                "type", &T::type,
+                "integration_type", &T::integration_type,
+                "status", &T::status
+            );
+        };
 
         static optional_audit_entry_info create() noexcept {
             return optional_audit_entry_info{};
@@ -2757,6 +3059,7 @@ namespace guild_scheduled_event {
     };
 
     struct guild_scheduled_event {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         snowflake id{};
         snowflake guild_id{};
         opt<snowflake> channel_id{};
@@ -2773,6 +3076,29 @@ namespace guild_scheduled_event {
         opt<integer> user_count{};
         opt<guild_scheduled_event_cover_hash> image{};
         opt<guild_scheduled_event_recurrence_rule> recurrence_rule{};
+
+        // NOTE: Keep in sync with `guild_scheduled_event` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = guild_scheduled_event;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "guild_id", &T::guild_id,
+                "channel_id", &T::channel_id,
+                "creator_id", &T::creator_id,
+                "name", &T::name,
+                "description", &T::description,
+                "scheduled_start_time", &T::scheduled_start_time,
+                "scheduled_end_time", &T::scheduled_end_time,
+                "privacy_level", &T::privacy_level,
+                "status", &T::status,
+                "entity_type", &T::entity_type,
+                "entity_id", &T::entity_id,
+                "entity_metadata", &T::entity_metadata,
+                "user_count", &T::user_count,
+                "image", &T::image,
+                "recurrence_rule", &T::recurrence_rule
+            );
+        };
 
         static guild_scheduled_event create(snowflake id_ = {}, snowflake guild_id_ = {}, std::string name_ = {}, timestamp scheduled_start_time_ = {}, guild_scheduled_event_privacy_level privacy_level_ = guild_scheduled_event_privacy_level::GUILD_ONLY, guild_scheduled_event_status status_ = guild_scheduled_event_status::SCHEDULED, guild_scheduled_event_entity_types entity_type_ = guild_scheduled_event_entity_types::VOICE) {
             return guild_scheduled_event{
@@ -2906,6 +3232,7 @@ namespace invite {
     };
 
     struct invite {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         invite_type type{};
         std::string code{};
         opt<guild::guild> guild{}; // partial, double check
@@ -2920,6 +3247,27 @@ namespace invite {
         opt<guild_scheduled_event::guild_scheduled_event> guild_scheduled_event{};
         opt<flags_t<guild_invite_flags>> flags{};
         opt<std::vector<permissions::role>> roles{}; // partial, double check
+
+        // NOTE: Keep in sync with `invite` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = invite;
+            static constexpr auto value = glz::object(
+                "type", &T::type,
+                "code", &T::code,
+                "guild", &T::guild,
+                "channel", &T::channel,
+                "inviter", &T::inviter,
+                "target_type", &T::target_type,
+                "target_user", &T::target_user,
+                "target_application", &T::target_application,
+                "approximate_presence_count", &T::approximate_presence_count,
+                "approximate_member_count", &T::approximate_member_count,
+                "expires_at", &T::expires_at,
+                "guild_scheduled_event", &T::guild_scheduled_event,
+                "flags", &T::flags,
+                "roles", &T::roles
+            );
+        };
 
         static invite create(invite_type type_ = invite_type::GUILD, std::string code_ = {}) {
             return invite{.type = type_, .code = std::move(code_)};
@@ -2978,6 +3326,7 @@ namespace invite {
 
 namespace voice {
     struct voice_state {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<snowflake> guild_id{};
         opt<snowflake> channel_id{};
         snowflake user_id{};
@@ -2991,6 +3340,26 @@ namespace voice {
         bool self_video{};
         bool suppress{};
         opt<timestamp> request_to_speak_timestamp{};
+
+        // NOTE: Keep in sync with `voice_state` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = voice_state;
+            static constexpr auto value = glz::object(
+                "guild_id", &T::guild_id,
+                "channel_id", &T::channel_id,
+                "user_id", &T::user_id,
+                "member", &T::member,
+                "session_id", &T::session_id,
+                "deaf", &T::deaf,
+                "mute", &T::mute,
+                "self_deaf", &T::self_deaf,
+                "self_mute", &T::self_mute,
+                "self_stream", &T::self_stream,
+                "self_video", &T::self_video,
+                "suppress", &T::suppress,
+                "request_to_speak_timestamp", &T::request_to_speak_timestamp
+            );
+        };
 
         static voice_state create(snowflake user_id_ = {}, std::string session_id_ = {}) {
             return voice_state{.user_id = user_id_, .session_id = std::move(session_id_)};
@@ -3230,6 +3599,7 @@ namespace message {
 
 
     struct attachment {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         snowflake id{};
         std::string filename{};
         opt<std::string> title{};
@@ -3248,6 +3618,31 @@ namespace message {
         opt<std::vector<user::user>> clip_participants{};
         opt<timestamp> clip_created_at{};
         opt<application::application> application{};
+
+        // NOTE: Keep in sync with `attachment` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = attachment;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "filename", &T::filename,
+                "title", &T::title,
+                "content_type", &T::content_type,
+                "size", &T::size,
+                "url", &T::url,
+                "proxy_url", &T::proxy_url,
+                "height", &T::height,
+                "width", &T::width,
+                "placeholder", &T::placeholder,
+                "placeholder_version", &T::placeholder_version,
+                "ephemeral", &T::ephemeral,
+                "duration_secs", &T::duration_secs,
+                "waveform", &T::waveform,
+                "flags", &T::flags,
+                "clip_participants", &T::clip_participants,
+                "clip_created_at", &T::clip_created_at,
+                "application", &T::application
+            );
+        };
 
         static attachment create(snowflake id_ = {}, std::string filename_ = {}) {
             return attachment{.id = id_, .filename = std::move(filename_)};
@@ -3456,6 +3851,7 @@ namespace message {
     };
 
     struct embed {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<std::string> title{};
         opt<embed_type> type{};
         opt<std::string> description{};
@@ -3471,6 +3867,28 @@ namespace message {
         opt<embed_author> author{};
         opt<std::vector<embed_field>> fields{};
         opt<flags_t<embed_flags>> flags{};
+
+        // NOTE: Keep in sync with `embed` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = embed;
+            static constexpr auto value = glz::object(
+                "title", &T::title,
+                "type", &T::type,
+                "description", &T::description,
+                "url", &T::url,
+                "timestamp", &T::timestamp,
+                "color", &T::color,
+                "footer", &T::footer,
+                "image", &T::image,
+                "thumbnail", &T::thumbnail,
+                "video", &T::video,
+                "audio", &T::audio,
+                "provider", &T::provider,
+                "author", &T::author,
+                "fields", &T::fields,
+                "flags", &T::flags
+            );
+        };
 
         static embed create(opt<std::string> title_ = {}, opt<std::string> description_ = {}) {
             return embed{
@@ -5006,6 +5424,7 @@ namespace message {
     };
 
     struct message {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         discusy::snowflake id{};
         discusy::snowflake channel_id{};
         discusy::user::user author{};
@@ -5044,6 +5463,51 @@ namespace message {
         opt<discusy::message::message_call> call{};
         opt<discusy::message::shared_client_theme> shared_client_theme{};
         opt<discusy::user::user> actor{};
+
+        // NOTE: Keep in sync with `message` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = message;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "channel_id", &T::channel_id,
+                "author", &T::author,
+                "content", &T::content,
+                "timestamp", &T::timestamp,
+                "edited_timestamp", &T::edited_timestamp,
+                "tts", &T::tts,
+                "mention_everyone", &T::mention_everyone,
+                "mentions", &T::mentions,
+                "mention_roles", &T::mention_roles,
+                "mention_channels", &T::mention_channels,
+                "attachments", &T::attachments,
+                "embeds", &T::embeds,
+                "reactions", &T::reactions,
+                "nonce", &T::nonce,
+                "pinned", &T::pinned,
+                "webhook_id", &T::webhook_id,
+                "type", &T::type,
+                "activity", &T::activity,
+                "application", &T::application,
+                "application_id", &T::application_id,
+                "flags", &T::flags,
+                "message_reference", &T::message_reference,
+                "message_snapshots", &T::message_snapshots,
+                "referenced_message", &T::referenced_message,
+                "interaction_metadata", &T::interaction_metadata,
+                "interaction", &T::interaction,
+                "thread", &T::thread,
+                "components", &T::components,
+                "sticker_items", &T::sticker_items,
+                "stickers", &T::stickers,
+                "position", &T::position,
+                "role_subscription_data", &T::role_subscription_data,
+                "resolved", &T::resolved,
+                "poll", &T::poll,
+                "call", &T::call,
+                "shared_client_theme", &T::shared_client_theme,
+                "actor", &T::actor
+            );
+        };
 
         static message create(discusy::snowflake id_ = {}, discusy::snowflake channel_id_ = {}, discusy::user::user author_ = {}, std::string content_ = {}) {
             return message{
@@ -5456,6 +5920,7 @@ namespace interaction {
     >;
 
     struct interaction {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         snowflake id{};
         snowflake application_id{};
         interaction_type type{};
@@ -5476,6 +5941,33 @@ namespace interaction {
         std::unordered_map<application::application_integration_type, snowflake> authorizing_integration_owners{};
         opt<interaction_context_type> context{};
         integer attachment_size_limit{};
+
+        // NOTE: Keep in sync with `interaction` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = interaction;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "application_id", &T::application_id,
+                "type", &T::type,
+                "data", &T::data,
+                "guild", &T::guild,
+                "guild_id", &T::guild_id,
+                "channel", &T::channel,
+                "channel_id", &T::channel_id,
+                "member", &T::member,
+                "user", &T::user,
+                "token", &T::token,
+                "version", &T::version,
+                "message", &T::message,
+                "app_permissions", &T::app_permissions,
+                "locale", &T::locale,
+                "guild_locale", &T::guild_locale,
+                "entitlements", &T::entitlements,
+                "authorizing_integration_owners", &T::authorizing_integration_owners,
+                "context", &T::context,
+                "attachment_size_limit", &T::attachment_size_limit
+            );
+        };
 
         static interaction create(snowflake id_ = {}, snowflake application_id_ = {}, interaction_type type_ = interaction_type::PING) noexcept {
             return interaction{
@@ -5677,6 +6169,7 @@ namespace webhook {
     };
 
     struct webhook {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         snowflake id{};
         webhook_type type{};
         opt<snowflake> guild_id{}; // nullable
@@ -5689,6 +6182,25 @@ namespace webhook {
         opt<guild::guild> source_guild{};
         opt<channel::channel> source_channel{};
         opt<std::string> url{};
+
+        // NOTE: Keep in sync with `webhook` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = webhook;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "type", &T::type,
+                "guild_id", &T::guild_id,
+                "channel_id", &T::channel_id,
+                "user", &T::user,
+                "name", &T::name,
+                "avatar", &T::avatar,
+                "token", &T::token,
+                "application_id", &T::application_id,
+                "source_guild", &T::source_guild,
+                "source_channel", &T::source_channel,
+                "url", &T::url
+            );
+        };
 
         static webhook create(snowflake id_ = {}, webhook_type type_ = webhook_type::Incoming) noexcept {
             return webhook{.id = id_, .type = type_};

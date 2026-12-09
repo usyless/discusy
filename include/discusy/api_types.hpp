@@ -112,6 +112,7 @@ struct get_gateway_bot {
 
 namespace application {
     struct edit_current_application {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<std::string> custom_install_url{};
         opt<std::string> description{};
         opt<std::string> role_connections_verification_url{};
@@ -125,6 +126,26 @@ namespace application {
         opt<std::string> event_webhooks_url{};
         opt<discusy::application::application_event_webhook_status> event_webhooks_status{};
         opt<std::vector<std::string>> event_webhooks_types{};
+
+        // NOTE: Keep in sync with `edit_current_application` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = edit_current_application;
+            static constexpr auto value = glz::object(
+                "custom_install_url", &T::custom_install_url,
+                "description", &T::description,
+                "role_connections_verification_url", &T::role_connections_verification_url,
+                "install_params", &T::install_params,
+                "integration_types_config", &T::integration_types_config,
+                "flags", &T::flags,
+                "icon", &T::icon,
+                "cover_image", &T::cover_image,
+                "interactions_endpoint_url", &T::interactions_endpoint_url,
+                "tags", &T::tags,
+                "event_webhooks_url", &T::event_webhooks_url,
+                "event_webhooks_status", &T::event_webhooks_status,
+                "event_webhooks_types", &T::event_webhooks_types
+            );
+        };
 
         static edit_current_application create() noexcept {
             return edit_current_application{};
@@ -436,6 +457,7 @@ namespace message {
     };
 
     struct create_message {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<std::string> content{};
         opt<std::variant<integer, std::string>> nonce{};
         opt<bool> tts{};
@@ -449,6 +471,26 @@ namespace message {
         opt<bool> enforce_nonce{};
         opt<discusy::poll::poll_create_request> poll{};
         opt<discusy::message::shared_client_theme> shared_client_theme{};
+
+        // NOTE: Keep in sync with `create_message` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = create_message;
+            static constexpr auto value = glz::object(
+                "content", &T::content,
+                "nonce", &T::nonce,
+                "tts", &T::tts,
+                "embeds", &T::embeds,
+                "allowed_mentions", &T::allowed_mentions,
+                "message_reference", &T::message_reference,
+                "components", &T::components,
+                "sticker_ids", &T::sticker_ids,
+                "attachments", &T::attachments,
+                "flags", &T::flags,
+                "enforce_nonce", &T::enforce_nonce,
+                "poll", &T::poll,
+                "shared_client_theme", &T::shared_client_theme
+            );
+        };
 
         static create_message create(opt<std::string> content_ = {}) {
             return create_message{.content = std::move(content_)};
@@ -597,6 +639,7 @@ namespace message {
     };
 
     struct search_guild_messages_query {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<integer> limit{};
         opt<integer> offset{};
         opt<snowflake> max_id{};
@@ -621,6 +664,37 @@ namespace message {
         opt<std::string> sort_by{};
         opt<std::string> sort_order{};
         opt<bool> include_nsfw{};
+
+        // NOTE: Keep in sync with `search_guild_messages_query` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = search_guild_messages_query;
+            static constexpr auto value = glz::object(
+                "limit", &T::limit,
+                "offset", &T::offset,
+                "max_id", &T::max_id,
+                "min_id", &T::min_id,
+                "slop", &T::slop,
+                "content", &T::content,
+                "channel_id", &T::channel_id,
+                "author_type", &T::author_type,
+                "author_id", &T::author_id,
+                "mentions", &T::mentions,
+                "mentions_role_id", &T::mentions_role_id,
+                "mention_everyone", &T::mention_everyone,
+                "replied_to_user_id", &T::replied_to_user_id,
+                "replied_to_message_id", &T::replied_to_message_id,
+                "pinned", &T::pinned,
+                "has", &T::has,
+                "embed_type", &T::embed_type,
+                "embed_provider", &T::embed_provider,
+                "link_hostname", &T::link_hostname,
+                "attachment_filename", &T::attachment_filename,
+                "attachment_extension", &T::attachment_extension,
+                "sort_by", &T::sort_by,
+                "sort_order", &T::sort_order,
+                "include_nsfw", &T::include_nsfw
+            );
+        };
 
         static search_guild_messages_query create() noexcept {
             return search_guild_messages_query{};
@@ -941,6 +1015,7 @@ namespace channels {
     };
 
     struct modify_guild_channel {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<std::string> name{};
         opt<discusy::channel::channel_type> type{};
         opt<explicit_null<integer>> position{};
@@ -960,6 +1035,32 @@ namespace channels {
         opt<integer> default_thread_rate_limit_per_user{};
         opt<explicit_null<discusy::channel::sort_order_type>> default_sort_order{};
         opt<discusy::channel::forum_layout_type> default_forum_layout{};
+
+        // NOTE: Keep in sync with `modify_guild_channel` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = modify_guild_channel;
+            static constexpr auto value = glz::object(
+                "name", &T::name,
+                "type", &T::type,
+                "position", &T::position,
+                "topic", &T::topic,
+                "nsfw", &T::nsfw,
+                "rate_limit_per_user", &T::rate_limit_per_user,
+                "bitrate", &T::bitrate,
+                "user_limit", &T::user_limit,
+                "permission_overwrites", &T::permission_overwrites,
+                "parent_id", &T::parent_id,
+                "rtc_region", &T::rtc_region,
+                "video_quality_mode", &T::video_quality_mode,
+                "default_auto_archive_duration", &T::default_auto_archive_duration,
+                "flags", &T::flags,
+                "available_tags", &T::available_tags,
+                "default_reaction_emoji", &T::default_reaction_emoji,
+                "default_thread_rate_limit_per_user", &T::default_thread_rate_limit_per_user,
+                "default_sort_order", &T::default_sort_order,
+                "default_forum_layout", &T::default_forum_layout
+            );
+        };
 
         static modify_guild_channel create(opt<std::string> name_ = {}) {
             return modify_guild_channel{.name = std::move(name_)};
@@ -1389,6 +1490,7 @@ namespace guild {
     };
 
     struct modify_guild {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<std::string> name{};
         opt<explicit_null<std::string>> region{};
         opt<explicit_null<discusy::guild::verification_level>> verification_level{};
@@ -1409,6 +1511,33 @@ namespace guild {
         opt<explicit_null<std::string>> description{};
         opt<bool> premium_progress_bar_enabled{};
         opt<explicit_null<snowflake>> safety_alerts_channel_id{};
+
+        // NOTE: Keep in sync with `modify_guild` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = modify_guild;
+            static constexpr auto value = glz::object(
+                "name", &T::name,
+                "region", &T::region,
+                "verification_level", &T::verification_level,
+                "default_message_notifications", &T::default_message_notifications,
+                "explicit_content_filter", &T::explicit_content_filter,
+                "afk_channel_id", &T::afk_channel_id,
+                "afk_timeout", &T::afk_timeout,
+                "icon", &T::icon,
+                "splash", &T::splash,
+                "discovery_splash", &T::discovery_splash,
+                "banner", &T::banner,
+                "system_channel_id", &T::system_channel_id,
+                "system_channel_flags", &T::system_channel_flags,
+                "rules_channel_id", &T::rules_channel_id,
+                "public_updates_channel_id", &T::public_updates_channel_id,
+                "preferred_locale", &T::preferred_locale,
+                "features", &T::features,
+                "description", &T::description,
+                "premium_progress_bar_enabled", &T::premium_progress_bar_enabled,
+                "safety_alerts_channel_id", &T::safety_alerts_channel_id
+            );
+        };
 
         static modify_guild create(opt<std::string> name_ = {}) {
             return modify_guild{.name = std::move(name_)};
@@ -1487,6 +1616,7 @@ namespace guild {
     };
 
     struct create_guild_channel {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         std::string name{};
         opt<discusy::channel::channel_type> type{};
         opt<explicit_null<std::string>> topic{};
@@ -1506,6 +1636,32 @@ namespace guild {
         opt<discusy::channel::forum_layout_type> default_forum_layout{};
         opt<integer> default_thread_rate_limit_per_user{};
         opt<flags_t<discusy::channel::channel_flags>> flags{};
+
+        // NOTE: Keep in sync with `create_guild_channel` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = create_guild_channel;
+            static constexpr auto value = glz::object(
+                "name", &T::name,
+                "type", &T::type,
+                "topic", &T::topic,
+                "bitrate", &T::bitrate,
+                "user_limit", &T::user_limit,
+                "rate_limit_per_user", &T::rate_limit_per_user,
+                "position", &T::position,
+                "permission_overwrites", &T::permission_overwrites,
+                "parent_id", &T::parent_id,
+                "nsfw", &T::nsfw,
+                "rtc_region", &T::rtc_region,
+                "video_quality_mode", &T::video_quality_mode,
+                "default_auto_archive_duration", &T::default_auto_archive_duration,
+                "default_reaction_emoji", &T::default_reaction_emoji,
+                "available_tags", &T::available_tags,
+                "default_sort_order", &T::default_sort_order,
+                "default_forum_layout", &T::default_forum_layout,
+                "default_thread_rate_limit_per_user", &T::default_thread_rate_limit_per_user,
+                "flags", &T::flags
+            );
+        };
 
         static create_guild_channel create(std::string name_ = {}, opt<discusy::channel::channel_type> type_ = {}) {
             return create_guild_channel{.name = std::move(name_), .type = type_};
@@ -2019,6 +2175,7 @@ namespace webhook {
     };
 
     struct edit_webhook_message {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<explicit_null<std::string>> content{};
         opt<explicit_null<std::vector<discusy::message::embed>>> embeds{};
         opt<explicit_null<flags_t<discusy::message::message_flags>>> flags{};
@@ -2026,6 +2183,20 @@ namespace webhook {
         opt<explicit_null<std::vector<discusy::components::component>>> components{};
         opt<explicit_null<std::vector<message::attachment_request>>> attachments{};
         opt<explicit_null<discusy::poll::poll_create_request>> poll{};
+
+        // NOTE: Keep in sync with `edit_webhook_message` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = edit_webhook_message;
+            static constexpr auto value = glz::object(
+                "content", &T::content,
+                "embeds", &T::embeds,
+                "flags", &T::flags,
+                "allowed_mentions", &T::allowed_mentions,
+                "components", &T::components,
+                "attachments", &T::attachments,
+                "poll", &T::poll
+            );
+        };
 
         static edit_webhook_message create(opt<std::string> content_ = {}) {
             edit_webhook_message req{};
@@ -2156,6 +2327,7 @@ namespace webhook {
     };
 
     struct execute_webhook {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<explicit_null<std::string>> content{};
         opt<std::string> username{};
         opt<std::string> avatar_url{};
@@ -2168,6 +2340,25 @@ namespace webhook {
         opt<std::string> thread_name{};
         opt<std::vector<snowflake>> applied_tags{};
         opt<explicit_null<discusy::poll::poll_create_request>> poll{};
+
+        // NOTE: Keep in sync with `execute_webhook` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = execute_webhook;
+            static constexpr auto value = glz::object(
+                "content", &T::content,
+                "username", &T::username,
+                "avatar_url", &T::avatar_url,
+                "tts", &T::tts,
+                "embeds", &T::embeds,
+                "allowed_mentions", &T::allowed_mentions,
+                "components", &T::components,
+                "attachments", &T::attachments,
+                "flags", &T::flags,
+                "thread_name", &T::thread_name,
+                "applied_tags", &T::applied_tags,
+                "poll", &T::poll
+            );
+        };
 
         static execute_webhook create(opt<std::string> content_ = {}) {
             execute_webhook req{};
@@ -2368,6 +2559,7 @@ namespace interaction {
     };
 
     struct interaction_callback_data_message {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<bool> tts{};
         opt<std::string> content{};
         opt<std::vector<discusy::message::embed>> embeds{};
@@ -2376,6 +2568,21 @@ namespace interaction {
         opt<std::vector<discusy::components::component>> components{};
         opt<std::vector<message::attachment_request>> attachments{};
         opt<discusy::poll::poll_create_request> poll{};
+
+        // NOTE: Keep in sync with `interaction_callback_data_message` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = interaction_callback_data_message;
+            static constexpr auto value = glz::object(
+                "tts", &T::tts,
+                "content", &T::content,
+                "embeds", &T::embeds,
+                "allowed_mentions", &T::allowed_mentions,
+                "flags", &T::flags,
+                "components", &T::components,
+                "attachments", &T::attachments,
+                "poll", &T::poll
+            );
+        };
 
         decltype(auto) set_tts(this auto&& self, opt<bool> t) noexcept { self.tts = t; return std::forward<decltype(self)>(self); }
         decltype(auto) set_content(this auto&& self, opt<std::string> c) { self.content = std::move(c); return std::forward<decltype(self)>(self); }
@@ -2651,6 +2858,7 @@ namespace interaction {
 
 namespace application_commands {
     struct application_command {
+        // NOTE: Keep `struct glaze` below in sync when adding/removing/renaming fields.
         opt<snowflake> id{}; // only used by bulk overwrite
         std::string name{};
         opt<std::unordered_map<std::string, std::string>> name_localizations{};
@@ -2665,6 +2873,27 @@ namespace application_commands {
         opt<discusy::application_commands::application_command_type> type{};
         opt<bool> nsfw{};
         opt<discusy::application_commands::entry_point_command_handler_types> handler{};
+
+        // NOTE: Keep in sync with `application_command` fields above (avoids O(N^2) glz::detail::count_members).
+        struct glaze {
+            using T = application_command;
+            static constexpr auto value = glz::object(
+                "id", &T::id,
+                "name", &T::name,
+                "name_localizations", &T::name_localizations,
+                "description", &T::description,
+                "description_localizations", &T::description_localizations,
+                "options", &T::options,
+                "default_member_permissions", &T::default_member_permissions,
+                "dm_permission", &T::dm_permission,
+                "default_permission", &T::default_permission,
+                "integration_types", &T::integration_types,
+                "contexts", &T::contexts,
+                "type", &T::type,
+                "nsfw", &T::nsfw,
+                "handler", &T::handler
+            );
+        };
 
         [[nodiscard]] std::string mention(this const auto& self) {
             return ulp::str::concat_strings("</", self.name, ":", self.id ? self.id->stack_str() : snowflake_str{}, ">");
