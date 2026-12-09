@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <concepts>
 #include <optional>
@@ -127,6 +128,113 @@ namespace discusy::helpers {
 }
 [[nodiscard]] constexpr snowflake_mention_str mention_game(const snowflake id) noexcept {
     return id.mention_game();
+}
+
+// timestamps (<t:TIMESTAMP> and <t:TIMESTAMP:STYLE>)
+
+enum class timestamp_style : char {
+    short_time            = 't', // 16:20
+    medium_time           = 'T', // 16:20:30
+    short_date            = 'd', // 20/04/2021
+    long_date             = 'D', // April 20, 2021
+    long_date_short_time  = 'f', // April 20, 2021 at 16:20 (default)
+    full_date_short_time  = 'F', // Tuesday, April 20, 2021 at 16:20
+    short_date_short_time = 's', // 20/04/2021, 16:20
+    short_date_medium_time = 'S', // 20/04/2021, 16:20:30
+    relative              = 'R', // 4 years ago
+};
+
+using timestamp_str = ulp::str::FixedString<32>;
+
+[[nodiscard]] constexpr timestamp_str format_timestamp(const std::int64_t unix_seconds) noexcept {
+    timestamp_str res{};
+    res.append("<t:", number_str{unix_seconds}, '>');
+    return res;
+}
+
+[[nodiscard]] constexpr timestamp_str format_timestamp(
+    const std::int64_t unix_seconds, const timestamp_style style) noexcept
+{
+    timestamp_str res{};
+    res.append("<t:", number_str{unix_seconds}, ':', static_cast<char>(style), '>');
+    return res;
+}
+
+[[nodiscard]] constexpr timestamp_str format_timestamp(const std::chrono::seconds unix_seconds) noexcept {
+    return format_timestamp(unix_seconds.count());
+}
+
+[[nodiscard]] constexpr timestamp_str format_timestamp(
+    const std::chrono::seconds unix_seconds, const timestamp_style style) noexcept
+{
+    return format_timestamp(unix_seconds.count(), style);
+}
+
+[[nodiscard]] constexpr timestamp_str format_timestamp(const discusy::timestamp tp) noexcept {
+    return format_timestamp(std::chrono::duration_cast<std::chrono::seconds>(tp.time_since_epoch()).count());
+}
+
+[[nodiscard]] constexpr timestamp_str format_timestamp(
+    const discusy::timestamp tp, const timestamp_style style) noexcept
+{
+    return format_timestamp(std::chrono::duration_cast<std::chrono::seconds>(tp.time_since_epoch()).count(), style);
+}
+
+[[nodiscard]] constexpr timestamp_str format_timestamp(const snowflake id) noexcept {
+    return format_timestamp(static_cast<std::int64_t>(id.get_timestamp() / 1000ULL));
+}
+
+[[nodiscard]] constexpr timestamp_str format_timestamp(
+    const snowflake id, const timestamp_style style) noexcept
+{
+    return format_timestamp(static_cast<std::int64_t>(id.get_timestamp() / 1000ULL), style);
+}
+
+// guild navigation (<id:TYPE> and <id:linked-roles:ROLE_ID>)
+
+enum class guild_navigation : std::uint8_t {
+    customize,
+    browse,
+    guide,
+    linked_roles,
+};
+
+using guild_nav_str = ulp::str::FixedString<40>;
+
+[[nodiscard]] constexpr std::string_view guild_nav(const guild_navigation type) noexcept {
+    switch (type) {
+        case guild_navigation::customize:    return "<id:customize>";
+        case guild_navigation::browse:       return "<id:browse>";
+        case guild_navigation::guide:        return "<id:guide>";
+        case guild_navigation::linked_roles: return "<id:linked-roles>";
+    }
+    return {};
+}
+
+[[nodiscard]] constexpr std::string_view guild_nav_customize() noexcept {
+    return "<id:customize>";
+}
+
+[[nodiscard]] constexpr std::string_view guild_nav_browse() noexcept {
+    return "<id:browse>";
+}
+
+[[nodiscard]] constexpr std::string_view guild_nav_guide() noexcept {
+    return "<id:guide>";
+}
+
+[[nodiscard]] constexpr std::string_view guild_nav_linked_roles() noexcept {
+    return "<id:linked-roles>";
+}
+
+[[nodiscard]] constexpr guild_nav_str guild_nav_linked_role(const snowflake role_id) noexcept {
+    guild_nav_str res{};
+    res.append("<id:linked-roles:", role_id.stack_str(), '>');
+    return res;
+}
+
+[[nodiscard]] inline guild_nav_str guild_nav_linked_role(const discusy::permissions::role& r) noexcept {
+    return guild_nav_linked_role(r.id);
 }
 
 // command options

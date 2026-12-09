@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <discusy/helpers.hpp>
 #include <discusy/types.hpp>
 #include <string_view>
 #include <compare>
@@ -52,10 +53,10 @@ TEST_CASE("Snowflake: Discord epoch, bit unpacking, and shard routing", "[snowfl
         CHECK(sf.mention_channel() == "<#175928847299117063>");
         CHECK(sf.mention_role() == "<@&175928847299117063>");
 
-        constexpr const auto_str = sf.str();
-        constexpr const auto_mu = sf.mention_user();
-        constexpr const auto_mc = sf.mention_channel();
-        constexpr const auto_mr = sf.mention_role();
+        constexpr auto const_str = sf.str();
+        constexpr auto const_mu = sf.mention_user();
+        constexpr auto const_mc = sf.mention_channel();
+        constexpr auto const_mr = sf.mention_role();
         static_assert(const_str.view() == "175928847299117063");
         static_assert(const_mu.view() == "<@175928847299117063>");
         static_assert(const_mc.view() == "<#175928847299117063>");
@@ -197,5 +198,61 @@ TEST_CASE("number_str stack formatting and semantics", "[types][number_str]") {
         CHECK(a == "100");
         CHECK(c > a);
         CHECK(std::is_eq(a <=> b));
+    }
+}
+
+TEST_CASE("Timestamp and guild navigation formatting helpers", "[helpers][formatting]") {
+    using namespace discusy::helpers;
+
+    SECTION("Unix timestamps and styles") {
+        constexpr std::int64_t ts = 1618953630;
+        constexpr auto plain = format_timestamp(ts);
+        static_assert(plain.view() == "<t:1618953630>");
+        CHECK(plain == "<t:1618953630>");
+
+        static_assert(format_timestamp(ts, timestamp_style::short_time).view() == "<t:1618953630:t>");
+        static_assert(format_timestamp(ts, timestamp_style::medium_time).view() == "<t:1618953630:T>");
+        static_assert(format_timestamp(ts, timestamp_style::short_date).view() == "<t:1618953630:d>");
+        static_assert(format_timestamp(ts, timestamp_style::long_date).view() == "<t:1618953630:D>");
+        static_assert(format_timestamp(ts, timestamp_style::long_date_short_time).view() == "<t:1618953630:f>");
+        static_assert(format_timestamp(ts, timestamp_style::full_date_short_time).view() == "<t:1618953630:F>");
+        static_assert(format_timestamp(ts, timestamp_style::short_date_short_time).view() == "<t:1618953630:s>");
+        static_assert(format_timestamp(ts, timestamp_style::short_date_medium_time).view() == "<t:1618953630:S>");
+        static_assert(format_timestamp(ts, timestamp_style::relative).view() == "<t:1618953630:R>");
+
+        CHECK(format_timestamp(std::chrono::seconds{ts}) == "<t:1618953630>");
+        CHECK(format_timestamp(std::chrono::seconds{ts}, timestamp_style::relative) == "<t:1618953630:R>");
+
+        constexpr discusy::timestamp tp{std::chrono::seconds{ts}};
+        static_assert(format_timestamp(tp).view() == "<t:1618953630>");
+        static_assert(format_timestamp(tp, timestamp_style::short_date).view() == "<t:1618953630:d>");
+
+        constexpr discusy::snowflake sf{175928847299117063ULL}; // 1462015105796 ms -> 1462015105 s
+        static_assert(format_timestamp(sf).view() == "<t:1462015105>");
+        static_assert(format_timestamp(sf, timestamp_style::relative).view() == "<t:1462015105:R>");
+
+        // Negative unix timestamp (before 1970)
+        static_assert(format_timestamp(-60, timestamp_style::short_time).view() == "<t:-60:t>");
+    }
+
+    SECTION("Guild navigation") {
+        static_assert(guild_nav(guild_navigation::customize) == "<id:customize>");
+        static_assert(guild_nav(guild_navigation::browse) == "<id:browse>");
+        static_assert(guild_nav(guild_navigation::guide) == "<id:guide>");
+        static_assert(guild_nav(guild_navigation::linked_roles) == "<id:linked-roles>");
+
+        static_assert(guild_nav_customize() == "<id:customize>");
+        static_assert(guild_nav_browse() == "<id:browse>");
+        static_assert(guild_nav_guide() == "<id:guide>");
+        static_assert(guild_nav_linked_roles() == "<id:linked-roles>");
+
+        constexpr discusy::snowflake role_id{165511591545143296ULL};
+        constexpr auto linked = guild_nav_linked_role(role_id);
+        static_assert(linked.view() == "<id:linked-roles:165511591545143296>");
+        CHECK(linked == "<id:linked-roles:165511591545143296>");
+
+        discusy::permissions::role r{};
+        r.id = role_id;
+        CHECK(guild_nav_linked_role(r) == "<id:linked-roles:165511591545143296>");
     }
 }
