@@ -2,8 +2,8 @@
 /.idea
 /build
 .cache
-compile_commands.json
 config.json
 *.bat
 *.sh
 __pycache__
+/docs
