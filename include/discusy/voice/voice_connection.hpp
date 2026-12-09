@@ -305,9 +305,11 @@ public:
 
     void set_not_ready_hold_frames(std::uint32_t frames);
 
+#ifdef DISCUSY_VOICE_STATS
     [[nodiscard]] audio_stats get_audio_stats() const noexcept;
 
     void reset_audio_stats() noexcept;
+#endif
 
     bool set_inband_fec(bool enabled);
 
@@ -832,7 +834,9 @@ private:
     std::atomic<std::uint32_t> underrun_grace_frames_{DEFAULT_UNDERRUN_GRACE_FRAMES};
     std::atomic<std::uint32_t> max_catchup_frames_{DEFAULT_MAX_CATCHUP_FRAMES};
     std::atomic<std::uint32_t> not_ready_hold_frames_{DEFAULT_NOT_READY_HOLD_FRAMES};
+#ifdef DISCUSY_VOICE_STATS
     std::atomic<std::uint64_t> stat_dave_decrypt_drops_{0};
+#endif
     std::atomic_flag started_ = ATOMIC_FLAG_INIT;
 
     void check_and_apply_bitrate() noexcept;

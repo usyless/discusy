@@ -69,6 +69,10 @@ cmake_dependent_option(DISCUSY_NO_DEDICATED_AUDIO_THREAD
     "Disable the dedicated voice threads" OFF
     "DISCUSY_ENABLE_VOICE" OFF
 )
+cmake_dependent_option(DISCUSY_ENABLE_VOICE_STATS
+    "Enable voice UDP/audio statistics tracking" OFF
+    "DISCUSY_ENABLE_VOICE" OFF
+)
 
 # Platform-Specific: Linux & io_uring
 cmake_dependent_option(DISCUSY_ENABLE_IO_URING
@@ -139,6 +143,7 @@ endif()
 message(STATUS "[${PROJECT_NAME}] Voice support: ${DISCUSY_ENABLE_VOICE} (DISCUSY_ENABLE_VOICE)")
 if(DISCUSY_ENABLE_VOICE)
     message(STATUS "[${PROJECT_NAME}] Dedicated voice thread disabled: ${DISCUSY_NO_DEDICATED_AUDIO_THREAD} (DISCUSY_NO_DEDICATED_AUDIO_THREAD)")
+    message(STATUS "[${PROJECT_NAME}] Voice stats tracking: ${DISCUSY_ENABLE_VOICE_STATS} (DISCUSY_ENABLE_VOICE_STATS)")
 endif()
 message(STATUS "[${PROJECT_NAME}] Using mimalloc: ${DISCUSY_USE_MIMALLOC} (DISCUSY_USE_MIMALLOC)")
 message(STATUS "[${PROJECT_NAME}] Caches disabled: ${DISCUSY_NO_CACHES} (DISCUSY_NO_CACHES)")
@@ -486,6 +491,12 @@ if(DISCUSY_ENABLE_VOICE)
     if(DISCUSY_NO_DEDICATED_AUDIO_THREAD)
         target_compile_definitions(${LIBRARY_NAME} ${DISCUSY_VISIBILITY}
             DISCUSY_NO_DEDICATED_AUDIO_THREAD
+        )
+    endif()
+
+    if(DISCUSY_ENABLE_VOICE_STATS)
+        target_compile_definitions(${LIBRARY_NAME} ${DISCUSY_VISIBILITY}
+            DISCUSY_VOICE_STATS
         )
     endif()
 

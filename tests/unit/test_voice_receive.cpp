@@ -280,9 +280,11 @@ TEST_CASE("Voice: UDP client RTP receive decrypts extensions, padding, and filte
         CHECK(got_payload == expected_opus);
     }
 
+#ifdef DISCUSY_VOICE_STATS
     const auto stats = udp->get_stats();
     CHECK(stats.packets_received == 1);
     CHECK(stats.receive_decrypt_drops == 0);
+#endif
 
     udp->close();
 }

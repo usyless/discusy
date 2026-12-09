@@ -224,6 +224,7 @@ void connection::set_not_ready_hold_frames(const std::uint32_t frames) {
     if (auto* const udp = udp_client()) udp->set_not_ready_hold_frames(frames);
 }
 
+#ifdef DISCUSY_VOICE_STATS
 audio_stats connection::get_audio_stats() const noexcept {
     audio_stats stats{};
     if (const auto* const udp = udp_client()) {
@@ -237,6 +238,7 @@ void connection::reset_audio_stats() noexcept {
     if (auto* const udp = udp_client()) udp->reset_stats();
     stat_dave_decrypt_drops_.store(0, std::memory_order_relaxed);
 }
+#endif
 
 bool connection::set_inband_fec(const bool enabled) {
     if (closed_.load(std::memory_order_acquire)) return false;
@@ -1921,7 +1923,9 @@ void connection::handle_udp_packet_impl(
             &bytes_written
         );
         if (res != discord::dave::IDecryptor::Success || bytes_written == 0) {
+#ifdef DISCUSY_VOICE_STATS
             stat_dave_decrypt_drops_.fetch_add(1, std::memory_order_relaxed);
+#endif
             DISCUSY_LOG_CTX(log::level::warn, log::category::dave, make_log_ctx(), "DAVE decryption failed for user {} (ssrc {}): code {}", speaker_id.value, ssrc, static_cast<int>(res));
             return;
         }
@@ -1929,7 +1933,9 @@ void connection::handle_udp_packet_impl(
     } else if (dave_disabled) {
         opus_span = payload;
     } else {
+#ifdef DISCUSY_VOICE_STATS
         stat_dave_decrypt_drops_.fetch_add(1, std::memory_order_relaxed);
+#endif
         return;
     }
 

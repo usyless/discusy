@@ -66,6 +66,7 @@ inline constexpr std::uint32_t DEFAULT_MAX_CATCHUP_FRAMES = 3;
 
 inline constexpr std::uint32_t DEFAULT_NOT_READY_HOLD_FRAMES = 50;
 
+#ifdef DISCUSY_VOICE_STATS
 struct audio_stats {
     std::uint64_t frames_sent{};        // RTP packets that made it to the socket
     std::uint64_t silence_frames_sent{};// of which were generated silence
@@ -83,6 +84,7 @@ struct audio_stats {
     std::uint64_t receive_decrypt_drops{}; // incoming packets that failed transport decryption
     std::uint64_t dave_decrypt_drops{}; // incoming packets that failed DAVE E2EE decryption
 };
+#endif
 
 static constexpr std::array<std::uint8_t, 3> opus_silence = {0xF8, 0xFF, 0xFE};
 

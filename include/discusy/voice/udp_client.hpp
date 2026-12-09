@@ -305,6 +305,7 @@ public:
         not_ready_hold_frames_.store(frames, std::memory_order_relaxed);
     }
 
+#ifdef DISCUSY_VOICE_STATS
     [[nodiscard]] discusy::voice::audio_stats get_stats() const noexcept {
         return discusy::voice::audio_stats{
             .frames_sent         = stat_frames_sent_.load(std::memory_order_relaxed),
@@ -340,6 +341,7 @@ public:
         stat_packets_received_.store(0, std::memory_order_relaxed);
         stat_receive_decrypt_drops_.store(0, std::memory_order_relaxed);
     }
+#endif
 
     using error_cb_t = std::decay_t<errCB>;
     using encrypt_cb_t = std::decay_t<encryptCB>;
@@ -615,7 +617,9 @@ private:
         }
 
         if (decrypt_rc != 0) {
+#ifdef DISCUSY_VOICE_STATS
             stat_receive_decrypt_drops_.fetch_add(1, std::memory_order_relaxed);
+#endif
             return;
         }
 
@@ -641,7 +645,9 @@ private:
 
         if (payload_len == 0) return;
 
+#ifdef DISCUSY_VOICE_STATS
         stat_packets_received_.fetch_add(1, std::memory_order_relaxed);
+#endif
         std::invoke(
             receive_cb_,
             ssrc,
@@ -761,10 +767,12 @@ private:
 
         const auto late = now - next_frame_tp_;
 
+#ifdef DISCUSY_VOICE_STATS
         const auto late_us = std::chrono::duration_cast<std::chrono::microseconds>(late).count();
         if (late_us > stat_worst_lateness_us_.load(std::memory_order_relaxed)) {
             stat_worst_lateness_us_.store(late_us, std::memory_order_relaxed);
         }
+#endif
 
         const auto allowance = discusy::voice::DISCORD_FRAME_DURATION * max_catchup_frames_.load(std::memory_order_relaxed);
         if (late <= allowance) return;
@@ -774,8 +782,10 @@ private:
         next_frame_tp_ += discusy::voice::DISCORD_FRAME_DURATION * skipped;
         timestamp_ += skipped * discusy::voice::TIMESTAMP_INCREMENT;
 
+#ifdef DISCUSY_VOICE_STATS
         stat_clock_resyncs_.fetch_add(1, std::memory_order_relaxed);
         stat_frames_skipped_.fetch_add(skipped, std::memory_order_relaxed);
+#endif
 
         DISCUSY_LOG(log::level::warn, log::category::udp, "Pacing fell {}ms behind, skipping {} frames of media time",
             std::chrono::duration_cast<std::chrono::milliseconds>(late).count(), skipped);
@@ -787,18 +797,24 @@ private:
 
         if (!ec) {
             consecutive_send_errors_ = 0;
+#ifdef DISCUSY_VOICE_STATS
             stat_frames_sent_.fetch_add(1, std::memory_order_relaxed);
+#endif
             return true;
         }
 
         if (ec == boost::asio::error::would_block || ec == boost::asio::error::try_again) {
+#ifdef DISCUSY_VOICE_STATS
             stat_would_block_drops_.fetch_add(1, std::memory_order_relaxed);
+#endif
             return true;
         }
 
         if (ec == boost::asio::error::operation_aborted) return false;
 
+#ifdef DISCUSY_VOICE_STATS
         stat_send_errors_.fetch_add(1, std::memory_order_relaxed);
+#endif
 
         DISCUSY_LOG(log::level::debug, log::category::udp, "Failed to send RTP packet: {}", ec.message());
 
@@ -887,7 +903,9 @@ private:
             if (not_ready_retries_ < std::numeric_limits<std::uint32_t>::max()) ++not_ready_retries_;
 
             if (not_ready_retries_ <= not_ready_hold_frames_.load(std::memory_order_relaxed)) {
+#ifdef DISCUSY_VOICE_STATS
                 stat_not_ready_stalls_.fetch_add(1, std::memory_order_relaxed);
+#endif
                 has_prepared_packet_ = false;
                 return true;
             }
@@ -906,8 +924,10 @@ private:
 
         if (source == frame_source::queued_audio) {
             if (underrun_ticks_ > 0) {
+#ifdef DISCUSY_VOICE_STATS
                 stat_underrun_events_.fetch_add(1, std::memory_order_relaxed);
                 stat_underrun_frames_.fetch_add(underrun_ticks_, std::memory_order_relaxed);
+#endif
                 underrun_ticks_ = 0;
             }
             audio_packets_.pop_front();
@@ -919,11 +939,15 @@ private:
             } else {
                 ++underrun_ticks_;
             }
+#ifdef DISCUSY_VOICE_STATS
             stat_silence_frames_.fetch_add(1, std::memory_order_relaxed);
+#endif
         }
 
         if (no_key_drop) {
+#ifdef DISCUSY_VOICE_STATS
             stat_no_key_drops_.fetch_add(1, std::memory_order_relaxed);
+#endif
             has_prepared_packet_ = false;
             return true;
         }
@@ -937,11 +961,15 @@ private:
             if (encrypt_voice_packet(rtp_header_, dave_buf_.span())) {
                 has_prepared_packet_ = true;
             } else {
+#ifdef DISCUSY_VOICE_STATS
                 stat_encrypt_drops_.fetch_add(1, std::memory_order_relaxed);
+#endif
                 has_prepared_packet_ = false;
             }
         } else {
+#ifdef DISCUSY_VOICE_STATS
             stat_encrypt_drops_.fetch_add(1, std::memory_order_relaxed);
+#endif
             has_prepared_packet_ = false;
         }
 
@@ -1037,6 +1065,7 @@ private:
 
     boost::container::deque<discusy::voice::store<discusy::voice::MAX_OPUS_FRAME_BYTES>, void, audio_options> audio_packets_;
 
+#ifdef DISCUSY_VOICE_STATS
     std::atomic<std::uint64_t> stat_frames_sent_{0};
     std::atomic<std::uint64_t> stat_silence_frames_{0};
     std::atomic<std::uint64_t> stat_underrun_events_{0};
@@ -1051,6 +1080,7 @@ private:
     std::atomic<std::int64_t> stat_worst_lateness_us_{0};
     std::atomic<std::uint64_t> stat_packets_received_{0};
     std::atomic<std::uint64_t> stat_receive_decrypt_drops_{0};
+#endif
 };
 
 }
