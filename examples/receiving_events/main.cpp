@@ -16,6 +16,9 @@ int main() {
         return 1;
     }
 
+    // Configure logging (no-op in Release unless DISCUSY_LOGGING_ENABLED=ON; overridden by DISCUSY_LOG).
+    configure_example_logging("info,shard=debug");
+
     // Configure required gateway intents to receive these events.
     // Keep in mind: MESSAGE_CONTENT and GUILD_MEMBERS are privileged gateway intents that must
     // be explicitly enabled in your bot's Discord Developer Portal settings, otherwise the gateway

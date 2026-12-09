@@ -246,6 +246,9 @@ static size_t pick_image_index(const std::string* cmd_ptr, const snowflake user_
 }
 
 int main(int, char* argv[]) {
+    // Logging is a zero-cost no-op in Release builds unless DISCUSY_LOGGING_ENABLED=ON.
+    // Override at runtime via the DISCUSY_LOG env var (e.g. DISCUSY_LOG="warn,shard=debug").
+    (void)discusy::log::apply_env("DISCUSY_LOG");
     std::filesystem::current_path(std::filesystem::path(argv[0]).parent_path());
 
     // config stuff

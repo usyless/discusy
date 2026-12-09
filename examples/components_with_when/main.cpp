@@ -37,6 +37,8 @@ int main() {
         return 1;
     }
 
+    configure_example_logging("info");
+
     // Defaulting to 1 worker thread keeps state handling straightforward and thread-safe without locks
     bot bot{config{
         .token{std::move(token)},

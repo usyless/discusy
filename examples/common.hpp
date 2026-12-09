@@ -27,3 +27,11 @@ static std::string get_bot_token() {
     }
     return {};
 }
+
+// Configures discusy logging for examples (no-op in Release builds unless DISCUSY_LOGGING_ENABLED=ON).
+// If the user set the DISCUSY_LOG environment variable, that takes precedence.
+static void configure_example_logging(const std::string_view default_filter = "info") {
+    if (!discusy::log::apply_env("DISCUSY_LOG")) {
+        (void)discusy::log::apply_filter(default_filter);
+    }
+}

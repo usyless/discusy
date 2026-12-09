@@ -39,6 +39,16 @@ export DISCORD_BOT_TOKEN="your_bot_token_here"
 set "DISCORD_BOT_TOKEN=your_bot_token_here"
 ```
 
+When built in Debug (or with `-DDISCUSY_LOGGING_ENABLED=ON`), you can control log verbosity per category with `DISCUSY_LOG`:
+
+```bash
+export DISCUSY_LOG="info,shard=debug,voice=debug,http=off"
+```
+
+```bat
+set "DISCUSY_LOG=info,shard=debug,voice=debug,http=off"
+```
+
 ### Standalone Build (Single Example)
 
 Navigate to any example directory and configure with CMake:

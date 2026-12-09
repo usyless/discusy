@@ -10,6 +10,8 @@
 
 #include <usylibpp/strings.hpp>
 
+#include "log.hpp"
+
 namespace discusy::zstd {
 
 class stream_decompressor {
@@ -45,6 +47,7 @@ public:
             const size_t remaining_hint = ZSTD_decompressStream(ptr_, &output_, &input);
 
             if (ZSTD_isError(remaining_hint) != 0U) {
+                DISCUSY_LOG(log::level::warn, log::category::shard, "Zstd decompression error: {}", ZSTD_getErrorName(remaining_hint));
                 return false;
             }
 

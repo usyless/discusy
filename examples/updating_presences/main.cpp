@@ -45,6 +45,8 @@ int main() {
     // Setting initial_presence directly in config ensures Discord receives your status
     // during the gateway IDENTIFY handshake itself, so the bot never appears briefly offline.
     //
+    configure_example_logging("info");
+
     // By default we run single-threaded (.threads = 1), so timer callbacks and interaction callbacks
     // won't interleave unexpectedly.
     bot bot{config{

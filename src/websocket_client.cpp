@@ -285,6 +285,8 @@ void websocket_client::start_rate_limit_timer() {
 void websocket_client::do_resolve() {
     if (stopped_ || closed_ || !conn_) return;
 
+    DISCUSY_LOG(log::level::debug, log::category::websocket, "Resolving {}:{}{}", host_, port_, target_);
+
     if (host_is_name_ && !SSL_set_tlsext_host_name(conn_->ws.next_layer().native_handle(), host_.c_str())) {
         const beast::error_code ec{static_cast<int>(::ERR_get_error()), net::error::get_ssl_category()};
         handle_error("SSL SNI Setup", ec);

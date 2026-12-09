@@ -30,7 +30,7 @@ namespace {
 constexpr std::uint8_t default_level_u8 = static_cast<std::uint8_t>(level::info);
 
 std::optional<std::string> get_env_var(const char* name) noexcept {
-    if (!name || *name == '\0') return std::nullopt;
+    if (name == nullptr || *name == '\0') return std::nullopt;
     try {
 #ifdef _WIN32
         char* raw = nullptr;
@@ -69,21 +69,20 @@ bool detect_stderr_colors() noexcept {
 #ifdef _WIN32
     const int fd = _fileno(stderr);
     if (fd < 0) return false;
-    if (!_isatty(fd)) return false;
+    if (_isatty(fd) == 0) return false;
 
     const auto osf = _get_osfhandle(fd);
     if (osf == -1) return false;
 
-    HANDLE h = reinterpret_cast<HANDLE>(osf);
+    auto* const h = reinterpret_cast<HANDLE>(osf); // NOLINT(performance-no-int-to-ptr)
     if (h == nullptr || h == INVALID_HANDLE_VALUE) return false;
 
     DWORD mode = 0;
-    if (!GetConsoleMode(h, &mode)) return false;
+    if (GetConsoleMode(h, &mode) == 0) return false;
 
-    if ((mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING) == 0) {
-        if (!SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING)) {
-            return false;
-        }
+    if (((mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING) == 0) &&
+        (SetConsoleMode(h, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) == 0)) {
+        return false;
     }
     return true;
 #else
@@ -157,7 +156,7 @@ void write_default_sink(const record& rec) noexcept {
             const auto ms_since_epoch = std::chrono::duration_cast<std::chrono::milliseconds>(
                 rec.timestamp.time_since_epoch()
             ).count();
-            const std::time_t secs = static_cast<std::time_t>(ms_since_epoch / 1000);
+            const auto secs = static_cast<std::time_t>(ms_since_epoch / 1000);
             int ms = static_cast<int>(ms_since_epoch % 1000);
             if (ms < 0) ms += 1000;
 
@@ -195,10 +194,9 @@ void write_default_sink(const record& rec) noexcept {
         line += rec.message;
         line += '\n';
 
-        std::scoped_lock lock{st.stderr_mtx};
+        const std::scoped_lock lock{st.stderr_mtx};
         (void)std::fwrite(line.data(), 1, line.size(), stderr);
-    } catch (...) {
-    }
+    } catch (...) {} // NOLINT(bugprone-empty-catch)
 }
 
 struct startup_initializer {
@@ -217,12 +215,15 @@ const startup_initializer startup_init{};
 
 namespace detail {
 
-std::array<std::atomic<std::uint8_t>, category_count> category_levels = {
-    default_level_u8, default_level_u8, default_level_u8, default_level_u8,
-    default_level_u8, default_level_u8, default_level_u8, default_level_u8,
-    default_level_u8, default_level_u8, default_level_u8, default_level_u8,
-    default_level_u8
-};
+std::array<std::atomic<std::uint8_t>, category_count>& category_levels() noexcept {
+    static std::array<std::atomic<std::uint8_t>, category_count> levels = {
+        default_level_u8, default_level_u8, default_level_u8, default_level_u8,
+        default_level_u8, default_level_u8, default_level_u8, default_level_u8,
+        default_level_u8, default_level_u8, default_level_u8, default_level_u8,
+        default_level_u8
+    };
+    return levels;
+}
 
 void emit_formatted(const level lvl, const category cat,
                     const std::string_view context, const std::string_view message) noexcept {
@@ -238,7 +239,7 @@ void emit_formatted(const level lvl, const category cat,
         auto& st = get_state();
         sink_fn sink_copy;
         {
-            std::shared_lock lock{st.sink_mtx};
+            const std::shared_lock lock{st.sink_mtx};
             if (st.custom_sink) {
                 sink_copy = st.custom_sink;
             }
@@ -249,15 +250,14 @@ void emit_formatted(const level lvl, const category cat,
         } else {
             write_default_sink(rec);
         }
-    } catch (...) {
-    }
+    } catch (...) {} // NOLINT(bugprone-empty-catch)
 }
 
 } // namespace detail
 
 void set_level(const level lvl) noexcept {
     const auto raw = static_cast<std::uint8_t>(lvl);
-    for (auto& slot : detail::category_levels) {
+    for (auto& slot : detail::category_levels()) {
         slot.store(raw, std::memory_order_relaxed);
     }
 }
@@ -265,14 +265,14 @@ void set_level(const level lvl) noexcept {
 void set_level(const category cat, const level lvl) noexcept {
     const auto idx = static_cast<std::size_t>(cat);
     if (idx < category_count) {
-        detail::category_levels[idx].store(static_cast<std::uint8_t>(lvl), std::memory_order_relaxed);
+        detail::category_levels()[idx].store(static_cast<std::uint8_t>(lvl), std::memory_order_relaxed);
     }
 }
 
 level get_level(const category cat) noexcept {
     const auto idx = static_cast<std::size_t>(cat);
     if (idx >= category_count) return level::off;
-    return static_cast<level>(detail::category_levels[idx].load(std::memory_order_relaxed));
+    return static_cast<level>(detail::category_levels()[idx].load(std::memory_order_relaxed));
 }
 
 void enable(const category cat, const level lvl) noexcept {
@@ -298,13 +298,14 @@ bool apply_filter(std::string_view filter) noexcept {
             if (const auto eq = token.find('='); eq != std::string_view::npos) {
                 const std::string_view key = trim(token.substr(0, eq));
                 const std::string_view val = trim(token.substr(eq + 1));
-                const auto lvl = parse_level(val);
-                if (!lvl) {
-                    all_ok = false;
-                } else if (key == "*" || detail::iequals(key, "all")) {
-                    set_level(*lvl);
-                } else if (const auto cat = parse_category(key)) {
-                    set_level(*cat, *lvl);
+                if (const auto lvl = parse_level(val)) {
+                    if (key == "*" || detail::iequals(key, "all")) {
+                        set_level(*lvl);
+                    } else if (const auto cat = parse_category(key)) {
+                        set_level(*cat, *lvl);
+                    } else {
+                        all_ok = false;
+                    }
                 } else {
                     all_ok = false;
                 }
@@ -348,7 +349,7 @@ bool get_colors() noexcept {
 
 void set_sink(sink_fn sink) {
     auto& st = get_state();
-    std::unique_lock lock{st.sink_mtx};
+    const std::unique_lock lock{st.sink_mtx};
     st.custom_sink = std::move(sink);
 }
 
@@ -376,10 +377,9 @@ void reset() noexcept {
     st.timestamps.store(true, std::memory_order_relaxed);
     st.colors.store(st.default_colors, std::memory_order_relaxed);
     try {
-        std::unique_lock lock{st.sink_mtx};
+        const std::unique_lock lock{st.sink_mtx};
         st.custom_sink = {};
-    } catch (...) {
-    }
+    } catch (...) {} // NOLINT(bugprone-empty-catch)
 }
 
 } // namespace discusy::log

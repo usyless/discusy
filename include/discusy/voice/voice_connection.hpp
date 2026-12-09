@@ -673,7 +673,7 @@ private:
     void log_cat(log::level lvl, log::category cat, std::format_string<Args...> s, Args&&... args) const noexcept {
         try {
             log::emit(lvl, cat, make_log_ctx(), s, std::forward<Args>(args)...);
-        } catch (...) {}
+        } catch (...) {} // NOLINT(bugprone-empty-catch)
     }
     #endif
 

@@ -780,15 +780,18 @@ struct http_client_callback::request_state {
                     return;
                 }
                 if (read_ec == boost::beast::error::timeout) {
+                    DISCUSY_LOG(log::level::warn, log::category::http, "Read timeout for {}", ptr->url);
                     ptr->finish(std::move(self_ptr), boost::asio::error::timed_out);
                     return;
                 }
                 if (ptr->is_reused && !ptr->parser->got_some() && is_stale_read_error(read_ec)) {
+                    DISCUSY_LOG(log::level::debug, log::category::http, "Stale pooled connection for {}, retrying on new connection", ptr->url);
                     ptr->close_stream_immediately();
                     ptr->skip_pool = true;
                     ptr->step_acquire_connection(std::move(self_ptr));
                     return;
                 }
+                DISCUSY_LOG(log::level::warn, log::category::http, "Read error for {}: {} ({})", ptr->url, read_ec.message(), read_ec.value());
                 ptr->finish(std::move(self_ptr), read_ec);
                 return;
             }
@@ -927,6 +930,7 @@ struct http_client_callback::request_state {
                         }
 
                         ++redirect_count;
+                        DISCUSY_LOG(log::level::debug, log::category::http, "Redirect ({}) from {} to {}", status, url, resolved_url.buffer());
                         url.assign(resolved_url.buffer());
 
                         const bool method_changed_to_get =
@@ -991,7 +995,11 @@ struct http_client_callback::request_state {
             DISCUSY_LOG(log::level::trace, log::category::http, "Request to {} with body:\n{}", url, res.body());
         }
 
-        DISCUSY_LOG(log::level::debug, log::category::http, "Successful request to {} with code: {}", url, status);
+        if (status >= 400) {
+            DISCUSY_LOG(log::level::warn, log::category::http, "HTTP {} response for {}", status, url);
+        } else {
+            DISCUSY_LOG(log::level::debug, log::category::http, "Successful request to {} with code: {}", url, status);
+        }
 
         http::response final_resp{
             .status_code = static_cast<int>(status),

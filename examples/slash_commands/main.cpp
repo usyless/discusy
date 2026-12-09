@@ -17,6 +17,10 @@ int main() {
         return 1;
     }
 
+    // Configure logging (no-op in Release builds unless DISCUSY_LOGGING_ENABLED=ON).
+    // Override at runtime via the DISCUSY_LOG env var, e.g. DISCUSY_LOG="warn,shard=debug,http=off".
+    configure_example_logging("info");
+
     // Default to running on a single thread. For most bots, running on 1 thread avoids the need
     // for mutexes or atomic synchronisation when updating shared bot state.
     bot bot{config{

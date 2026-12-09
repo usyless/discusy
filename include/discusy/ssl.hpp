@@ -11,6 +11,8 @@
 #include <wincrypt.h>
 #endif
 
+#include "log.hpp"
+
 namespace discusy::ssl {
 
 // this is probably unnecessary now considering the shared ssl context
@@ -20,7 +22,9 @@ inline void setup_ssl_context([[maybe_unused]] boost::asio::ssl::context& ctx) {
     #endif
     #ifdef WIN32
 #if OPENSSL_VERSION_NUMBER >= 0x30000000L
-    SSL_CTX_load_verify_store(ctx.native_handle(), "org.openssl.winstore:");
+    if (SSL_CTX_load_verify_store(ctx.native_handle(), "org.openssl.winstore:") == 0) {
+        DISCUSY_LOG(log::level::warn, log::category::io, "Failed to load Windows certificate store into OpenSSL verify store");
+    }
 #else
     static std::vector<std::vector<unsigned char>> global_cert_bytes;
     static std::once_flag init_flag;

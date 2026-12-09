@@ -7,6 +7,8 @@ int main() {
     // This overload of the bot just actives the io context for running tasks that dotn need an actual bot token
     // for example here we just use it for sleeping, but you could also perform network requests in this mode
     // likely not api requests as those might need some real data from your live bot
+    configure_example_logging("info");
+
     bot bot{1};
 
     // This posts a task onto the bots event queue, use it to start a coroutine

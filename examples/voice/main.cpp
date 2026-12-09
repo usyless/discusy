@@ -39,6 +39,10 @@ int main() {
         return 1;
     }
 
+    // Enable debug logs for voice/udp while keeping other categories at info
+    // (no-op in Release unless DISCUSY_LOGGING_ENABLED=ON; overridden by DISCUSY_LOG env var).
+    configure_example_logging("info,voice=debug,udp=debug");
+
     // Setting add_voice_intent = true ensures voice intents are added
     bot bot{config{
         .token{std::move(token)},

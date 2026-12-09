@@ -11,6 +11,7 @@
 #include <opus.h>
 
 #include "internal.hpp"
+#include "../log.hpp"
 #include <usylibpp/strings.hpp>
 
 namespace discusy::voice {
@@ -117,12 +118,18 @@ public:
                 static_cast<opus_int32>(opus_frame.size())
             );
             if (nb_samples <= 0) {
+                if (nb_samples < 0) {
+                    DISCUSY_LOG(log::level::warn, log::category::voice, "Opus get_nb_samples failed: {}", opus_strerror(nb_samples));
+                }
                 return {};
             }
 
             std::vector<std::int16_t> pcm(static_cast<std::size_t>(nb_samples) * channels_);
             const int samples_per_channel = decode_frame(opus_frame, pcm, false);
             if (samples_per_channel <= 0) {
+                if (samples_per_channel < 0) {
+                    DISCUSY_LOG(log::level::warn, log::category::voice, "Opus decode_frame failed: {}", opus_strerror(samples_per_channel));
+                }
                 return {};
             }
 
@@ -144,6 +151,9 @@ public:
         std::vector<std::int16_t> pcm(static_cast<std::size_t>(target_samples_per_channel) * channels_);
         const int samples_per_channel = decode_frame(opus_frame, pcm, decode_fec);
         if (samples_per_channel <= 0) {
+            if (samples_per_channel < 0) {
+                DISCUSY_LOG(log::level::warn, log::category::voice, "Opus PLC/FEC decode_frame failed: {}", opus_strerror(samples_per_channel));
+            }
             return {};
         }
 

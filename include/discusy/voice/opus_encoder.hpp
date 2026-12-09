@@ -13,6 +13,7 @@
 #include <opus.h>
 
 #include "internal.hpp"
+#include "../log.hpp"
 #include <usylibpp/strings.hpp>
 
 namespace discusy::voice {
@@ -140,6 +141,9 @@ public:
             out.set_size(static_cast<size_t>(bytes));
             return true;
         }
+        if (bytes < 0) {
+            DISCUSY_LOG(log::level::warn, log::category::voice, "Opus encode_frame failed: {}", opus_strerror(bytes));
+        }
         return false;
     }
 
@@ -181,6 +185,9 @@ public:
             if (bytes_encoded > 0) {
                 opus_out.set_size(static_cast<size_t>(bytes_encoded));
             } else {
+                if (bytes_encoded < 0) {
+                    DISCUSY_LOG(log::level::warn, log::category::voice, "Opus encode failed: {}", opus_strerror(bytes_encoded));
+                }
                 frames.pop_back();
             }
         }
@@ -244,6 +251,9 @@ public:
             if (bytes_encoded > 0) {
                 opus_out.set_size(static_cast<size_t>(bytes_encoded));
             } else {
+                if (bytes_encoded < 0) {
+                    DISCUSY_LOG(log::level::warn, log::category::voice, "Opus encode failed: {}", opus_strerror(bytes_encoded));
+                }
                 frames.pop_back();
             }
         }

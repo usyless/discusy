@@ -90,8 +90,8 @@ namespace detail {
 [[nodiscard]] constexpr bool iequals(std::string_view a, std::string_view b) noexcept {
     if (a.size() != b.size()) return false;
     for (std::size_t i = 0; i < a.size(); ++i) {
-        unsigned char ca = static_cast<unsigned char>(a[i]);
-        unsigned char cb = static_cast<unsigned char>(b[i]);
+        auto ca = static_cast<unsigned char>(a[i]);
+        auto cb = static_cast<unsigned char>(b[i]);
         if (ca >= 'A' && ca <= 'Z') ca = static_cast<unsigned char>(ca + ('a' - 'A'));
         if (cb >= 'A' && cb <= 'Z') cb = static_cast<unsigned char>(cb + ('a' - 'A'));
         if (ca != cb) return false;
@@ -149,7 +149,7 @@ struct options {
 #ifdef DISCUSY_LOGGING
 
 namespace detail {
-    extern std::array<std::atomic<std::uint8_t>, category_count> category_levels;
+    [[nodiscard]] std::array<std::atomic<std::uint8_t>, category_count>& category_levels() noexcept;
     void emit_formatted(level lvl, category cat, std::string_view context, std::string_view message) noexcept;
 } // namespace detail
 
@@ -157,7 +157,7 @@ namespace detail {
     if (lvl == level::off) return false;
     const auto idx = static_cast<std::size_t>(cat);
     if (idx >= category_count) return false;
-    return static_cast<std::uint8_t>(lvl) >= detail::category_levels[idx].load(std::memory_order_relaxed);
+    return static_cast<std::uint8_t>(lvl) >= detail::category_levels()[idx].load(std::memory_order_relaxed);
 }
 
 void set_level(level lvl) noexcept;
@@ -192,10 +192,9 @@ template <typename... Args>
 inline void emit(const level lvl, const category cat, const std::string_view context,
                  std::format_string<Args...> fmt, Args&&... args) noexcept {
     try {
-        std::string msg = std::format(fmt, std::forward<Args>(args)...);
+        const std::string msg = std::format(fmt, std::forward<Args>(args)...);
         detail::emit_formatted(lvl, cat, context, msg);
-    } catch (...) {
-    }
+    } catch (...) {} // NOLINT(bugprone-empty-catch)
 }
 
 inline void emit_raw(const level lvl, const category cat, const std::string_view context,

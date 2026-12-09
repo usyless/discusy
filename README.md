@@ -76,6 +76,10 @@ However there are some basic concepts to know:
     - Listeners are meant to be registered once and then left alone (it is more expensive to register and unregister), whereas the when predicates are intended to be registered and unregistered with high concurrency
     - Predicates cannot run concurrently
     - When using `.when(...)` with timeouts (`token::cancel_after`) in a multi-threaded bot (`threads > 1`), the operation must be initiated from within a strand (e.g., via `co_await boost::asio::dispatch(strand, ...)`), and the timer/token must be bound to that same strand. See [`examples/multithreading`](./examples/multithreading).
+- **Logging** (`discusy::log`):
+    - Compiled out with **zero runtime cost** in Release builds when `DISCUSY_LOGGING_ENABLED=OFF` (all `discusy::log::*` API calls become inline no-ops so user code compiles cleanly in both Debug and Release). Always enabled in Debug, or opt-in for Release via `DISCUSY_LOGGING_ENABLED=ON` (and optional compile-time floor `DISCUSY_LOG_MIN_LEVEL`).
+    - Defaults to `info` across all categories (`bot`, `shard`, `http`, `rate_limit`, `websocket`, `json`, `etf`, `voice`, `udp`, `dave`, `timers`, `callbacks`, `io`) with local timestamps and auto-detected ANSI colors (respects `NO_COLOR`, and safely skips `stderr` writes when no console is attached on Windows).
+    - Configurable via the `DISCUSY_LOG` environment variable (read automatically on startup, e.g. `DISCUSY_LOG="warn,shard=debug,voice=trace,http=off"`), `config.log_filter` (also usable in `config.json`), or at runtime via `discusy::log::set_level(...)`, `enable(...)`, `disable(...)`, `apply_filter(...)`, `set_timestamps(...)`, `set_colors(...)`, and `set_sink(...)` (to forward structured `discusy::log::record` entries to `spdlog`, a file, etc.).
 ### **Make sure to check out the examples to have some code to work from!**
 
 ## Getting help
@@ -125,6 +129,7 @@ target_link_libraries(${PROJECT_NAME} PRIVATE discusy::discusy)
 | :--- | :--- | :--- |
 | `DISCUSY_ENABLE_VOICE` | `OFF` | Enables voice capabilities (Opus, DAVE E2EE, libsodium, mlspp). |
 | `DISCUSY_LOGGING_ENABLED` | `OFF` | Forces logging in release builds (always enabled in Debug). |
+| `DISCUSY_LOG_MIN_LEVEL` | `TRACE` | Minimum compile-time log level (`TRACE`, `DEBUG`, `INFO`, `WARN`, `ERROR`, `OFF`) when logging is enabled. |
 | `DISCUSY_USE_MIMALLOC` | `OFF` | Uses Microsoft `mimalloc` as the memory allocator. |
 | `DISCUSY_USE_INTERPROCEDURAL_OPTIMIZATION` | `OFF` | Enables Link-Time Optimization (LTO/IPO). Recommended `ON` for final release builds. |
 | `DISCUSY_ENABLE_PCH` | `ON` | Generates Precompiled Headers to speed up builds. |

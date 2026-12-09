@@ -371,12 +371,14 @@ void shard::handle_gateway_payload(std::string& json_payload) {
         }
 
         case Opcode::Reconnect: {
+            DISCUSY_LOG_CTX(log::level::info, log::category::shard, log_ctx_, "Received RECONNECT opcode from Discord, reconnecting");
             stop();
             reconnect(true, true);
             break;
         }
 
         case Opcode::HeartbeatAck: {
+            DISCUSY_LOG_CTX(log::level::trace, log::category::shard, log_ctx_, "Received heartbeat ACK");
             recieved_heartbeat_ack_ = true;
             break;
         }
@@ -392,6 +394,8 @@ void shard::handle_gateway_payload(std::string& json_payload) {
             if (gateway_protocol::parse(invalid_session, json_payload, shared_json_ctx_, json_logger)) {
                 invalid_session.d = false;
             }
+
+            DISCUSY_LOG_CTX(log::level::warn, log::category::shard, log_ctx_, "Received INVALID_SESSION (resumable={})", invalid_session.d);
 
             stop();
 
@@ -491,6 +495,7 @@ void shard::send_resume() {
 
 bool shard::send_heartbeat(const bool check_ack) {
     if (check_ack && !recieved_heartbeat_ack_) {
+        DISCUSY_LOG_CTX(log::level::warn, log::category::shard, log_ctx_, "Missed heartbeat ACK (zombie connection), reconnecting");
         stop();
         reconnect(true, true);
         return false;

@@ -50,6 +50,8 @@ int main() {
     // Unlike our other examples which set .threads = 1 for single-threaded simplicity, here we explicitly
     // configure multiple worker threads. Discusy's internal boost::asio::io_context will run on a thread
     // pool of this size. (If omitted, discusy defaults to 1).
+    configure_example_logging("info");
+
     constexpr std::uint32_t worker_threads = 4;
     bot bot{config{
         .token{std::move(token)},

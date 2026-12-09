@@ -86,6 +86,7 @@ bot::bot(const std::filesystem::path& cfg_path, opt<send_event::update_presence>
 }
 
 void bot::run(const bool wait) {
+    DISCUSY_LOG(log::level::info, log::category::bot, "Starting bot (threads={}, http_only={})", cfg_.threads, http_only_);
     state_.application_id.clear();
     state_.gateway_url.clear();
 
@@ -236,6 +237,7 @@ bool bot::set_presence(send_event::update_presence presence) {
 
 void bot::stop() {
     if (shards_stop_requested.exchange(true)) return;
+    DISCUSY_LOG(log::level::info, log::category::bot, "Stopping bot");
 
     timers.clear();
 
@@ -393,6 +395,7 @@ void bot::worker() {
 
 void bot::sharding_required() {
     if (!shards_restarting_.exchange(true)) {
+        DISCUSY_LOG(log::level::warn, log::category::bot, "Sharding required, restarting all shards");
         stop_shards();
 
         state_.sharding_required.reset();
