@@ -37,22 +37,9 @@ if(DEFINED DISCUSY_SHARED_PCH_TARGET)
     target_precompile_headers(discusy_unit_tests REUSE_FROM ${DISCUSY_SHARED_PCH_TARGET})
 endif()
 
-if(WIN32)
-    file(GLOB DISCUSY_TEST_OPENSSL_DLLS
-        "${PROJECT_SOURCE_DIR}/3rdparty/openssl/bin/*.dll"
-        "${DISCUSY_OPENSSL_BUILD_DIR}/bin/*.dll"
-    )
-
-    if(DISCUSY_TEST_OPENSSL_DLLS)
-        file(COPY ${DISCUSY_TEST_OPENSSL_DLLS} DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
-
-        add_custom_command(TARGET discusy_unit_tests POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                ${DISCUSY_TEST_OPENSSL_DLLS}
-                "$<TARGET_FILE_DIR:discusy_unit_tests>"
-            COMMENT "Copying OpenSSL runtime DLLs for test discovery..."
-        )
-    endif()
+if(WIN32 AND DISCUSY_OPENSSL_DLLS)
+    file(COPY ${DISCUSY_OPENSSL_DLLS} DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
+    discusy_copy_openssl_dlls(discusy_unit_tests)
 endif()
 
 include(Catch)

@@ -34,6 +34,10 @@ cmake_dependent_option(DISCUSY_USE_STATIC_MSVCRT
     "Use the static release/debug MSVCRT - or set the flag yourself before including the project" OFF
     "MSVC" OFF
 )
+cmake_dependent_option(DISCUSY_BUILD_OPENSSL
+    "Automatically download and build OpenSSL from source on Windows (MSVC)" ON
+    "MSVC" OFF
+)
 option(DISCUSY_NO_CACHES "Disable the caches of channels/users/guilds/etc from existing at all" ON)
 option(DISCUSY_USE_ETF "Use Erlang External Term Format (ETF) for Discord gateway communication instead of JSON" OFF)
 
@@ -92,7 +96,7 @@ endmacro()
 set_tracked_cache_version(DISCUSY_USYLIBPP_VERSION "main" "Version (git tag/branch) to use for usylibpp")
 set_tracked_cache_version(DISCUSY_ZSTD_VERSION "1.6.0" "Version (git tag/branch) to use for zstd - without the leading v")
 set_tracked_cache_version(DISCUSY_BOOST_VERSION "boost-1.92.0" "Version (git tag/branch) to use for boost")
-set_tracked_cache_version(DISCUSY_OPENSSL_VERSION "4.0.1" "Version (git tag/branch) to use for openssl (UNUSED FOR NOW)")
+set_tracked_cache_version(DISCUSY_OPENSSL_VERSION "4.0.1" "Version (git tag/branch) to use for openssl")
 set_tracked_cache_version(DISCUSY_LIBSODIUM_VERSION "1.0.22-RELEASE" "Version (git tag/branch) to use for libsodium")
 set_tracked_cache_version(DISCUSY_NLOHMANN_JSON_VERSION "v3.12.0" "Version (git tag/branch) to use for nlohmann json")
 set_tracked_cache_version(DISCUSY_MLSPP_VERSION "fc724c3100ce3b5d8565dbd6d93648a440991a8c" "Version (git tag/branch) to use for mlspp")
@@ -257,64 +261,7 @@ target_compile_definitions(${LIBRARY_NAME} ${DISCUSY_VISIBILITY}
 )
 
 # OpenSSL Configuration
-if(MSVC)
-    find_program(PERL_EXECUTABLE NAMES perl)
-    find_program(NASM_EXECUTABLE NAMES nasm)
-
-    if(NOT PERL_EXECUTABLE OR NOT NASM_EXECUTABLE)
-        message(STATUS "[${PROJECT_NAME}] Not able to build openssl as missing strawberry perl and nasm on the command line! Using included openssl 4.0.1")
-    else()
-        message(STATUS "[${PROJECT_NAME}] Using openssl version: ${DISCUSY_OPENSSL_VERSION} (DISCUSY_OPENSSL_VERSION)")
-
-        set(DISCUSY_OPENSSL_NAME "openssl-${DISCUSY_OPENSSL_VERSION}")
-        set(DISCUSY_OPENSSL_URL "https://github.com/openssl/openssl/releases/download/${DISCUSY_OPENSSL_NAME}/${DISCUSY_OPENSSL_NAME}.tar.gz")
-        set(DISCUSY_OPENSSL_DOWNLOAD_DEST "${DISCUSY_DEPS_DIR}/${DISCUSY_OPENSSL_NAME}.tar.gz")
-        set(DISCUSY_OPENSSL_EXTRACT_DEST "${DISCUSY_DEPS_DIR}/openssl/${DISCUSY_OPENSSL_NAME}")
-        set(DISCUSY_OPENSSL_BUILD_DIR "${DISCUSY_DEPS_DIR}/openssl/${DISCUSY_OPENSSL_NAME}-build")
-
-        FetchContent_Declare(
-            discusy_openssl_src
-            URL "${DISCUSY_OPENSSL_URL}"
-            SOURCE_DIR "${DISCUSY_OPENSSL_EXTRACT_DEST}"
-        )
-        FetchContent_MakeAvailable(discusy_openssl_src)
-
-        if(NOT EXISTS "${DISCUSY_OPENSSL_BUILD_DIR}")
-            file(MAKE_DIRECTORY "${DISCUSY_OPENSSL_BUILD_DIR}")
-        endif()
-
-        set(DISCUSY_OPENSSL_SENTINEL "${DISCUSY_OPENSSL_BUILD_DIR}/openssl_build_complete.marker")
-
-        add_custom_command(
-            OUTPUT "${DISCUSY_OPENSSL_SENTINEL}"
-            COMMAND perl Configure VC-WIN64A enable-static-vcruntime no-comp no-deprecated no-apps no-legacy no-tests no-docs no-makedepend --prefix="${DISCUSY_OPENSSL_BUILD_DIR}" --openssldir="${DISCUSY_OPENSSL_BUILD_DIR}/openssl"
-            COMMAND nmake
-            COMMAND nmake install_sw
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${DISCUSY_OPENSSL_BUILD_DIR}/bin/*.dll" "${CMAKE_BINARY_DIR}"
-            COMMAND ${CMAKE_COMMAND} -E touch "${DISCUSY_OPENSSL_SENTINEL}"
-            WORKING_DIRECTORY "${DISCUSY_OPENSSL_EXTRACT_DEST}"
-            COMMENT "[${PROJECT_NAME}] Configuring and compiling OpenSSL..."
-            VERBATIM
-        )
-
-        add_custom_target(discusy_openssl DEPENDS "${DISCUSY_OPENSSL_SENTINEL}")
-
-        target_link_libraries(${LIBRARY_NAME} ${DISCUSY_VISIBILITY}
-            discusy_openssl
-        )
-
-        target_include_directories(${LIBRARY_NAME} ${DISCUSY_VISIBILITY}
-            "${DISCUSY_OPENSSL_BUILD_DIR}/include"
-        )
-
-        target_link_directories(${LIBRARY_NAME} ${DISCUSY_VISIBILITY}
-            "${DISCUSY_OPENSSL_BUILD_DIR}/lib"
-            "${DISCUSY_OPENSSL_BUILD_DIR}/bin"
-        )
-    endif()
-else()
-    message(STATUS "[${PROJECT_NAME}] Not using MSVC therefore openssl must be sourced yourself!")
-endif()
+include("${PROJECT_SOURCE_DIR}/cmake/OpenSSL.cmake")
 
 # Dependencies
 if(NOT DEFINED USYLIBPP_ENABLE_WINDOWS)
@@ -408,24 +355,6 @@ target_compile_definitions(${LIBRARY_NAME} ${DISCUSY_VISIBILITY}
     ASIO_HAS_OPENSSL
     BOOST_ASIO_NO_DEPRECATED
 )
-
-if(WIN32 AND (NOT DEFINED OPENSSL_ROOT_DIR))
-    set(OPENSSL_ROOT_DIR "${PROJECT_SOURCE_DIR}/3rdparty/openssl")
-endif()
-
-find_package(OpenSSL REQUIRED)
-
-target_link_libraries(${LIBRARY_NAME} ${DISCUSY_VISIBILITY}
-    OpenSSL::SSL
-    OpenSSL::Crypto
-)
-
-if(WIN32)
-    file(GLOB DISCUSY_ROOT_OPENSSL_DLLS "${PROJECT_SOURCE_DIR}/3rdparty/openssl/bin/*.dll")
-    if(DISCUSY_ROOT_OPENSSL_DLLS)
-        file(COPY ${DISCUSY_ROOT_OPENSSL_DLLS} DESTINATION "${CMAKE_BINARY_DIR}")
-    endif()
-endif()
 
 # Platform-Specific & Sanitizer Configuration
 if(WIN32)
@@ -742,24 +671,8 @@ if(PROJECT_IS_TOP_LEVEL)
     endif()
 
     if(WIN32)
-        file(GLOB DISCUSY_MAIN_OPENSSL_DLLS
-            "${PROJECT_SOURCE_DIR}/3rdparty/openssl/bin/*.dll"
-            "${DISCUSY_OPENSSL_BUILD_DIR}/bin/*.dll"
-        )
-        if(DISCUSY_MAIN_OPENSSL_DLLS)
-            add_custom_command(TARGET ${TEST_LIBRARY_NAME} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    ${DISCUSY_MAIN_OPENSSL_DLLS}
-                    "$<TARGET_FILE_DIR:${TEST_LIBRARY_NAME}>"
-                COMMENT "Copying OpenSSL runtime DLLs to ${TEST_LIBRARY_NAME} output dir..."
-            )
-            add_custom_command(TARGET ${BENCHMARK_JSON_ETF_LIBRARY_NAME} POST_BUILD
-                COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                    ${DISCUSY_MAIN_OPENSSL_DLLS}
-                    "$<TARGET_FILE_DIR:${BENCHMARK_JSON_ETF_LIBRARY_NAME}>"
-                COMMENT "Copying OpenSSL runtime DLLs to ${BENCHMARK_JSON_ETF_LIBRARY_NAME} output dir..."
-            )
-        endif()
+        discusy_copy_openssl_dlls(${TEST_LIBRARY_NAME})
+        discusy_copy_openssl_dlls(${BENCHMARK_JSON_ETF_LIBRARY_NAME})
     endif()
 
     if(DISCUSY_BUILD_TESTS)
