@@ -495,6 +495,12 @@ if(DISCUSY_ENABLE_VOICE)
     )
     FetchContent_MakeAvailable(mlspp)
 
+    if(TARGET hpke)
+        target_compile_options(hpke PRIVATE
+            $<$<CXX_COMPILER_ID:MSVC>:/wd4996>
+        )
+    endif()
+
     if(TARGET mlspp)
         target_compile_options(mlspp PRIVATE
             $<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>,$<CXX_COMPILER_ID:GNU>>:SHELL:-include ctime>
