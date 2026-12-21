@@ -528,6 +528,13 @@ template <typename V>
     return e.modal_select_values(custom_id);
 }
 
+// Same, but for a color picker living inside a modal.
+[[nodiscard]] inline std::optional<integer> modal_color_value(
+    const recieve_event::interaction_create& e, const std::string_view custom_id) noexcept
+{
+    return e.modal_color_value(custom_id);
+}
+
 // permissions
 
 [[nodiscard]] inline bool bot_can(
@@ -655,8 +662,69 @@ inline discusy::message::embed& set_image(discusy::message::embed& e, std::strin
     return components::Separator{.divider{divider}};
 }
 
-// Any of Button / StringSelect / UserSelect / RoleSelect / MentionableSelect /
-// ChannelSelect, in one row.
+[[nodiscard]] inline components::MenuActionItem menu_action_item(
+    std::string label, std::string custom_id,
+    const components::menu_action_item_style style = components::menu_action_item_style::Default)
+{
+    return components::MenuActionItem{
+        .custom_id{std::move(custom_id)},
+        .label{std::move(label)},
+        .style{style},
+    };
+}
+
+[[nodiscard]] inline components::MenuActionItem link_menu_action_item(std::string label, std::string url) {
+    return components::MenuActionItem{
+        .label{std::move(label)},
+        .style{components::menu_action_item_style::Link},
+        .url{std::move(url)},
+    };
+}
+
+[[nodiscard]] inline components::overflow_menu_group overflow_menu_group(
+    std::vector<components::MenuActionItem> items, std::string label = {})
+{
+    components::overflow_menu_group g{.components{std::move(items)}};
+    if (!label.empty()) g.label = std::move(label);
+    return g;
+}
+
+template <typename... Gs>
+[[nodiscard]] inline components::OverflowMenu overflow_menu(Gs&&... gs) {
+    components::OverflowMenu m{};
+    m.groups.reserve(sizeof...(Gs));
+    (m.groups.emplace_back(std::forward<Gs>(gs)), ...);
+    return m;
+}
+
+template <typename... Cs>
+[[nodiscard]] inline components::collapsible_item collapsible_item(std::string label, Cs&&... cs) {
+    components::collapsible_item item{.label{std::move(label)}};
+    item.components.reserve(sizeof...(Cs));
+    (item.components.emplace_back(components::collapsible_item_child_component{std::forward<Cs>(cs)}), ...);
+    return item;
+}
+
+template <typename... Items>
+[[nodiscard]] inline components::Collapsible collapsible(Items&&... items) {
+    components::Collapsible c{};
+    c.items.reserve(sizeof...(Items));
+    (c.items.emplace_back(std::forward<Items>(items)), ...);
+    return c;
+}
+
+[[nodiscard]] inline components::ColorPicker color_picker(
+    std::string custom_id, const bool required = true, const opt<integer> default_color = {})
+{
+    return components::ColorPicker{
+        .custom_id{std::move(custom_id)},
+        .required{required},
+        .default_{default_color},
+    };
+}
+
+// Any of Button / OverflowMenu / StringSelect / UserSelect / RoleSelect /
+// MentionableSelect / ChannelSelect, in one row.
 template <typename... Cs>
 [[nodiscard]] inline components::ActionRow action_row(Cs&&... cs) {
     components::ActionRow row{};

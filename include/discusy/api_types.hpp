@@ -579,6 +579,9 @@ namespace message {
         decltype(auto) add_container(this auto&& self, discusy::components::Container container) {
             return std::forward<decltype(self)>(self).add_component(std::move(container));
         }
+        decltype(auto) add_collapsible(this auto&& self, discusy::components::Collapsible collapsible) {
+            return std::forward<decltype(self)>(self).add_component(std::move(collapsible));
+        }
         decltype(auto) add_section(this auto&& self, discusy::components::Section section) {
             return std::forward<decltype(self)>(self).add_component(std::move(section));
         }
@@ -908,6 +911,9 @@ namespace message {
         }
         decltype(auto) add_container(this auto&& self, discusy::components::Container container) {
             return std::forward<decltype(self)>(self).add_component(std::move(container));
+        }
+        decltype(auto) add_collapsible(this auto&& self, discusy::components::Collapsible collapsible) {
+            return std::forward<decltype(self)>(self).add_component(std::move(collapsible));
         }
         decltype(auto) add_section(this auto&& self, discusy::components::Section section) {
             return std::forward<decltype(self)>(self).add_component(std::move(section));
@@ -1339,6 +1345,9 @@ namespace channels {
         }
         decltype(auto) add_container(this auto&& self, discusy::components::Container container) {
             return std::forward<decltype(self)>(self).add_component(std::move(container));
+        }
+        decltype(auto) add_collapsible(this auto&& self, discusy::components::Collapsible collapsible) {
+            return std::forward<decltype(self)>(self).add_component(std::move(collapsible));
         }
         decltype(auto) add_section(this auto&& self, discusy::components::Section section) {
             return std::forward<decltype(self)>(self).add_component(std::move(section));
@@ -2283,6 +2292,9 @@ namespace webhook {
         decltype(auto) add_container(this auto&& self, discusy::components::Container container) {
             return std::forward<decltype(self)>(self).add_component(std::move(container));
         }
+        decltype(auto) add_collapsible(this auto&& self, discusy::components::Collapsible collapsible) {
+            return std::forward<decltype(self)>(self).add_component(std::move(collapsible));
+        }
         decltype(auto) add_section(this auto&& self, discusy::components::Section section) {
             return std::forward<decltype(self)>(self).add_component(std::move(section));
         }
@@ -2441,6 +2453,9 @@ namespace webhook {
         }
         decltype(auto) add_container(this auto&& self, discusy::components::Container container) {
             return std::forward<decltype(self)>(self).add_component(std::move(container));
+        }
+        decltype(auto) add_collapsible(this auto&& self, discusy::components::Collapsible collapsible) {
+            return std::forward<decltype(self)>(self).add_component(std::move(collapsible));
         }
         decltype(auto) add_section(this auto&& self, discusy::components::Section section) {
             return std::forward<decltype(self)>(self).add_component(std::move(section));
@@ -2633,6 +2648,9 @@ namespace interaction {
         }
         decltype(auto) add_container(this auto&& self, discusy::components::Container container) {
             return std::forward<decltype(self)>(self).add_component(std::move(container));
+        }
+        decltype(auto) add_collapsible(this auto&& self, discusy::components::Collapsible collapsible) {
+            return std::forward<decltype(self)>(self).add_component(std::move(collapsible));
         }
         decltype(auto) add_section(this auto&& self, discusy::components::Section section) {
             return std::forward<decltype(self)>(self).add_component(std::move(section));

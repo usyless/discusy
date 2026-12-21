@@ -3836,10 +3836,12 @@ namespace message {
         decltype(auto) set_inline(this auto&& self, opt<bool> inline_l) noexcept { self.inline_ = inline_l; return std::forward<decltype(self)>(self); }
 
         struct glaze {
-            static consteval std::string_view rename_key(const std::string_view key) {
-                if (key == "inline_") return "inline";
-                return key;
-            };
+            using T = embed_field;
+            static constexpr auto value = glz::object(
+                "name", &T::name,
+                "value", &T::value,
+                "inline", &T::inline_
+            );
         };
     };
 
@@ -4134,7 +4136,11 @@ namespace components {
         DISCUSY_X(FileUpload, 19) DISCUSY_D \
         DISCUSY_X(RadioGroup, 21) DISCUSY_D \
         DISCUSY_X(CheckboxGroup, 22) DISCUSY_D \
-        DISCUSY_X(Checkbox, 23)
+        DISCUSY_X(Checkbox, 23) DISCUSY_D \
+        DISCUSY_X(Collapsible, 24) DISCUSY_D \
+        DISCUSY_X(OverflowMenu, 25) DISCUSY_D \
+        DISCUSY_X(MenuActionItem, 26) DISCUSY_D \
+        DISCUSY_X(ColorPicker, 28)
 
     /**
         // ActionRow = 1, // Container to display a row of interactive components	Layout	Message
@@ -4157,6 +4163,10 @@ namespace components {
         // RadioGroup = 21, // Single-choice set of options	Interactive	Modal
         // CheckboxGroup = 22, // Multi-selectable group of checkboxes	Interactive	Modal
         // Checkbox = 23, // Single checkbox for yes/no choice	Interactive	Modal
+        // Collapsible = 24, // Expandable group of components	Layout	Message
+        // OverflowMenu = 25, // Menu for additional actions	Interactive	Message
+        // MenuActionItem = 26, // Action item for an Overflow Menu	Interactive	Message
+        // ColorPicker = 28, // Color selection input	Interactive	Modal
     */
     enum class component_type : std::uint8_t {
         #define DISCUSY_X(name, num) name = num
@@ -4207,6 +4217,20 @@ namespace components {
     enum class separator_spacing : std::uint8_t {
         small = 1,
         large = 2,
+    };
+
+    enum class thumbnail_size : std::uint8_t {
+        LargeResponsive = 0,
+        Large = 1,
+        MediumResponsive = 2,
+        Medium = 3,
+        Small = 4,
+    };
+
+    enum class menu_action_item_style : std::uint8_t {
+        Default = 1, // A standard action	custom_id
+        Danger = 2, // An action with irreversible consequences	custom_id
+        Link = 3, // Navigates to a URL	url
     };
 
     template <typename Derived, typename... Ts>
@@ -4298,6 +4322,58 @@ namespace components {
         friend bool operator>=(const component_variant&, const component_variant&) = delete;
     };
 
+    struct ColorPickerInteractionResponse {
+        component_type type{component_type::ColorPicker};
+        std::int32_t id{};
+        std::string custom_id{};
+        opt<integer> value{};
+
+        static ColorPickerInteractionResponse create(std::int32_t id_ = 0, std::string custom_id_ = {}, opt<integer> value_ = {}) {
+            return ColorPickerInteractionResponse{
+                .id = id_,
+                .custom_id = std::move(custom_id_),
+                .value = value_,
+            };
+        }
+        decltype(auto) set_type(this auto&& self, component_type type_) noexcept { self.type = type_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_id(this auto&& self, std::int32_t id_) noexcept { self.id = id_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_custom_id(this auto&& self, std::string custom_id_) { self.custom_id = std::move(custom_id_); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_value(this auto&& self, opt<integer> value_) noexcept { self.value = value_; return std::forward<decltype(self)>(self); }
+    };
+
+    struct ColorPicker {
+        component_type type{component_type::ColorPicker};
+        opt<std::int32_t> id{};
+        std::string custom_id{};
+        opt<bool> required{};
+        opt<integer> default_{};
+
+        static ColorPicker create(std::string custom_id_ = {}, opt<bool> required_ = {}, opt<integer> default__ = {}) {
+            return ColorPicker{
+                .custom_id = std::move(custom_id_),
+                .required = required_,
+                .default_ = default__,
+            };
+        }
+        decltype(auto) set_type(this auto&& self, component_type type_) noexcept { self.type = type_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_id(this auto&& self, opt<std::int32_t> id_) noexcept { self.id = id_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_custom_id(this auto&& self, std::string custom_id_) { self.custom_id = std::move(custom_id_); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_required(this auto&& self, opt<bool> required_) noexcept { self.required = required_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_default_(this auto&& self, opt<integer> default__) noexcept { self.default_ = default__; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_default(this auto&& self, opt<integer> default__) noexcept { self.default_ = default__; return std::forward<decltype(self)>(self); }
+
+        struct glaze {
+            using T = ColorPicker;
+            static constexpr auto value = glz::object(
+                "type", &T::type,
+                "id", &T::id,
+                "custom_id", &T::custom_id,
+                "required", &T::required,
+                "default", &T::default_
+            );
+        };
+    };
+
     struct CheckboxInteractionResponse {
         component_type type{component_type::Checkbox};
         std::int32_t id{};
@@ -4333,10 +4409,13 @@ namespace components {
         decltype(auto) set_default(this auto&& self, opt<bool> default__) noexcept { self.default_ = default__; return std::forward<decltype(self)>(self); }
 
         struct glaze {
-            static consteval std::string_view rename_key(const std::string_view key) {
-                if (key == "default_") return "default";
-                return key;
-            };
+            using T = Checkbox;
+            static constexpr auto value = glz::object(
+                "type", &T::type,
+                "id", &T::id,
+                "custom_id", &T::custom_id,
+                "default", &T::default_
+            );
         };
     };
 
@@ -4382,10 +4461,13 @@ namespace components {
         decltype(auto) set_default(this auto&& self, opt<bool> default_l) noexcept { self.default_ = default_l; return std::forward<decltype(self)>(self); }
 
         struct glaze {
-            static consteval std::string_view rename_key(const std::string_view key) {
-                if (key == "default_") return "default";
-                return key;
-            };
+            using T = checkbox_group_option;
+            static constexpr auto value = glz::object(
+                "value", &T::value,
+                "label", &T::label,
+                "description", &T::description,
+                "default", &T::default_
+            );
         };
     };
 
@@ -4459,10 +4541,13 @@ namespace components {
         decltype(auto) set_default(this auto&& self, opt<bool> default_l) noexcept { self.default_ = default_l; return std::forward<decltype(self)>(self); }
 
         struct glaze {
-            static consteval std::string_view rename_key(const std::string_view key) {
-                if (key == "default_") return "default";
-                return key;
-            };
+            using T = radio_group_options;
+            static constexpr auto value = glz::object(
+                "value", &T::value,
+                "label", &T::label,
+                "description", &T::description,
+                "default", &T::default_
+            );
         };
     };
 
@@ -4685,6 +4770,7 @@ namespace components {
         unfurled_media_item media{};
         opt<std::string> description{};
         opt<bool> spoiler{};
+        opt<thumbnail_size> size{};
 
         static Thumbnail create(unfurled_media_item media_ = {}, opt<std::string> description_ = {}) {
             return Thumbnail{
@@ -4704,6 +4790,7 @@ namespace components {
         decltype(auto) set_media(this auto&& self, std::string url_) { self.media = unfurled_media_item::create(std::move(url_)); return std::forward<decltype(self)>(self); }
         decltype(auto) set_description(this auto&& self, opt<std::string> description_) { self.description = std::move(description_); return std::forward<decltype(self)>(self); }
         decltype(auto) set_spoiler(this auto&& self, opt<bool> spoiler_) noexcept { self.spoiler = spoiler_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_size(this auto&& self, opt<thumbnail_size> size_) noexcept { self.size = size_; return std::forward<decltype(self)>(self); }
     };
 
     struct TextDisplayInteractionResponse {
@@ -4744,7 +4831,7 @@ namespace components {
     template <component_type t>
     struct GenericSelect {
         component_type type{t};
-        std::int32_t id{};
+        opt<std::int32_t> id{};
         std::string custom_id{};
         opt<std::string> placeholder{};
         opt<std::vector<select_default_value>> default_values{};
@@ -4761,7 +4848,7 @@ namespace components {
             };
         }
         decltype(auto) set_type(this auto&& self, component_type type_) noexcept { self.type = type_; return std::forward<decltype(self)>(self); }
-        decltype(auto) set_id(this auto&& self, std::int32_t id_) noexcept { self.id = id_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_id(this auto&& self, opt<std::int32_t> id_) noexcept { self.id = id_; return std::forward<decltype(self)>(self); }
         decltype(auto) set_custom_id(this auto&& self, std::string custom_id_) { self.custom_id = std::move(custom_id_); return std::forward<decltype(self)>(self); }
         decltype(auto) set_placeholder(this auto&& self, opt<std::string> placeholder_) { self.placeholder = std::move(placeholder_); return std::forward<decltype(self)>(self); }
         decltype(auto) set_default_values(this auto&& self, opt<std::vector<select_default_value>> default_values_) { self.default_values = std::move(default_values_); return std::forward<decltype(self)>(self); }
@@ -4899,11 +4986,73 @@ namespace components {
         decltype(auto) set_disabled(this auto&& self, opt<bool> disabled_) noexcept { self.disabled = disabled_; return std::forward<decltype(self)>(self); }
     };
 
+    struct MenuActionItem {
+        component_type type{component_type::MenuActionItem};
+        opt<std::int32_t> id{};
+        opt<std::string> custom_id{};
+        std::string label{};
+        opt<menu_action_item_style> style{};
+        opt<std::string> description{};
+        opt<std::string> url{};
+        opt<emoji::emoji> emoji{};
+        opt<bool> disabled{};
+
+        static MenuActionItem create(std::string label_ = {}, opt<std::string> custom_id_ = {}, opt<menu_action_item_style> style_ = {}) {
+            return MenuActionItem{
+                .custom_id = std::move(custom_id_),
+                .label = std::move(label_),
+                .style = style_,
+            };
+        }
+        decltype(auto) set_type(this auto&& self, component_type type_) noexcept { self.type = type_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_id(this auto&& self, opt<std::int32_t> id_) noexcept { self.id = id_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_custom_id(this auto&& self, opt<std::string> custom_id_) { self.custom_id = std::move(custom_id_); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_label(this auto&& self, std::string label_) { self.label = std::move(label_); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_style(this auto&& self, opt<menu_action_item_style> style_) noexcept { self.style = style_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_description(this auto&& self, opt<std::string> description_) { self.description = std::move(description_); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_url(this auto&& self, opt<std::string> url_) { self.url = std::move(url_); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_emoji(this auto&& self, opt<emoji::emoji> emoji_) { self.emoji = std::move(emoji_); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_disabled(this auto&& self, opt<bool> disabled_) noexcept { self.disabled = disabled_; return std::forward<decltype(self)>(self); }
+    };
+
+    struct overflow_menu_group {
+        opt<std::string> label{};
+        std::vector<MenuActionItem> components{};
+
+        static overflow_menu_group create(std::vector<MenuActionItem> components_ = {}, opt<std::string> label_ = {}) {
+            return overflow_menu_group{
+                .label = std::move(label_),
+                .components = std::move(components_),
+            };
+        }
+        decltype(auto) set_label(this auto&& self, opt<std::string> label_) { self.label = std::move(label_); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_components(this auto&& self, std::vector<MenuActionItem> components_) { self.components = std::move(components_); return std::forward<decltype(self)>(self); }
+        DISCUSY_VARIADIC_SETTER(set_components, MenuActionItem)
+        decltype(auto) add_component(this auto&& self, MenuActionItem itm) { self.components.emplace_back(std::move(itm)); return std::forward<decltype(self)>(self); }
+        decltype(auto) add_item(this auto&& self, MenuActionItem itm) { self.components.emplace_back(std::move(itm)); return std::forward<decltype(self)>(self); }
+    };
+
+    struct OverflowMenu {
+        component_type type{component_type::OverflowMenu};
+        opt<std::int32_t> id{};
+        std::vector<overflow_menu_group> groups{};
+
+        static OverflowMenu create(std::vector<overflow_menu_group> groups_ = {}) {
+            return OverflowMenu{.groups = std::move(groups_)};
+        }
+        decltype(auto) set_type(this auto&& self, component_type type_) noexcept { self.type = type_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_id(this auto&& self, opt<std::int32_t> id_) noexcept { self.id = id_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_groups(this auto&& self, std::vector<overflow_menu_group> groups_) { self.groups = std::move(groups_); return std::forward<decltype(self)>(self); }
+        DISCUSY_VARIADIC_SETTER(set_groups, overflow_menu_group)
+        decltype(auto) add_group(this auto&& self, overflow_menu_group grp) { self.groups.emplace_back(std::move(grp)); return std::forward<decltype(self)>(self); }
+    };
+
     #pragma push_macro("SECTION_ACCESSORY")
     #undef SECTION_ACCESSORY
     #define SECTION_ACCESSORY \
         DISCUSY_X(Button) DISCUSY_D \
-        DISCUSY_X(Thumbnail)
+        DISCUSY_X(Thumbnail) DISCUSY_D \
+        DISCUSY_X(OverflowMenu)
 
     struct section_accessory : component_variant<section_accessory,
         #define DISCUSY_X(name) name
@@ -4948,12 +5097,14 @@ namespace components {
         decltype(auto) set_accessory(this auto&& self, section_accessory accessory_) { self.accessory = std::move(accessory_); return std::forward<decltype(self)>(self); }
         decltype(auto) set_accessory(this auto&& self, Button btn) { self.accessory = std::move(btn); return std::forward<decltype(self)>(self); }
         decltype(auto) set_accessory(this auto&& self, Thumbnail thumb) { self.accessory = std::move(thumb); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_accessory(this auto&& self, OverflowMenu menu) { self.accessory = std::move(menu); return std::forward<decltype(self)>(self); }
         decltype(auto) set_button_accessory(this auto&& self, Button btn) { self.accessory = std::move(btn); return std::forward<decltype(self)>(self); }
         decltype(auto) set_thumbnail_accessory(this auto&& self, Thumbnail thumb) { self.accessory = std::move(thumb); return std::forward<decltype(self)>(self); }
         decltype(auto) set_thumbnail_accessory(this auto&& self, std::string url, opt<std::string> description = {}, opt<bool> spoiler = {}) {
             self.accessory = Thumbnail::create(std::move(url), std::move(description)).set_spoiler(spoiler);
             return std::forward<decltype(self)>(self);
         }
+        decltype(auto) set_overflow_menu_accessory(this auto&& self, OverflowMenu menu) { self.accessory = std::move(menu); return std::forward<decltype(self)>(self); }
     };
 
     struct select_option {
@@ -4980,10 +5131,14 @@ namespace components {
         decltype(auto) set_default(this auto&& self, opt<bool> default_l) noexcept { self.default_ = default_l; return std::forward<decltype(self)>(self); }
 
         struct glaze {
-            static consteval std::string_view rename_key(const std::string_view key) {
-                if (key == "default_") return "default";
-                return key;
-            };
+            using T = select_option;
+            static constexpr auto value = glz::object(
+                "label", &T::label,
+                "value", &T::value,
+                "description", &T::description,
+                "emoji", &T::emoji,
+                "default", &T::default_
+            );
         };
     };
 
@@ -5056,7 +5211,8 @@ namespace components {
         DISCUSY_X(FileUpload) DISCUSY_D \
         DISCUSY_X(RadioGroup) DISCUSY_D \
         DISCUSY_X(CheckboxGroup) DISCUSY_D \
-        DISCUSY_X(Checkbox)
+        DISCUSY_X(Checkbox) DISCUSY_D \
+        DISCUSY_X(ColorPicker)
 
     struct label_child_component : component_variant<label_child_component,
         #define DISCUSY_X(name) name
@@ -5079,17 +5235,38 @@ namespace components {
         }
     };
 
+    struct label_child_interaction_response : component_variant<label_child_interaction_response,
+        #define DISCUSY_X(name) name##InteractionResponse
+        LABEL_CHILD_COMPONENTS
+        #undef DISCUSY_X
+    > {
+        using component_variant::component_variant;
+
+        static label_child_interaction_response create() noexcept {
+            return label_child_interaction_response{};
+        }
+        template <typename T>
+        static label_child_interaction_response create(T&& c) {
+            return label_child_interaction_response{std::forward<T>(c)};
+        }
+        template <typename T>
+        decltype(auto) set_component(this auto&& self, T&& c) {
+            *self = std::forward<T>(c);
+            return std::forward<decltype(self)>(self);
+        }
+    };
+
     struct LabelInteractionResponse {
         component_type type{component_type::Label};
         std::int32_t id{};
-        label_child_component component{};
+        label_child_interaction_response component{};
 
-        static LabelInteractionResponse create(std::int32_t id_ = 0, label_child_component component_ = {}) {
+        static LabelInteractionResponse create(std::int32_t id_ = 0, label_child_interaction_response component_ = {}) {
             return LabelInteractionResponse{.id = id_, .component = std::move(component_)};
         }
         decltype(auto) set_type(this auto&& self, component_type type_) noexcept { self.type = type_; return std::forward<decltype(self)>(self); }
         decltype(auto) set_id(this auto&& self, std::int32_t id_) noexcept { self.id = id_; return std::forward<decltype(self)>(self); }
-        decltype(auto) set_component(this auto&& self, label_child_component component_) { self.component = std::move(component_); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_component(this auto&& self, label_child_interaction_response component_) { self.component = std::move(component_); return std::forward<decltype(self)>(self); }
     };
 
     struct Label {
@@ -5117,12 +5294,14 @@ namespace components {
         decltype(auto) set_radio_group(this auto&& self, RadioGroup rg) { self.component = std::move(rg); return std::forward<decltype(self)>(self); }
         decltype(auto) set_checkbox_group(this auto&& self, CheckboxGroup cg) { self.component = std::move(cg); return std::forward<decltype(self)>(self); }
         decltype(auto) set_checkbox(this auto&& self, Checkbox cb) { self.component = std::move(cb); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_color_picker(this auto&& self, ColorPicker cp) { self.component = std::move(cp); return std::forward<decltype(self)>(self); }
     };
 
     #pragma push_macro("ACTION_ROW_COMPONENTS")
     #undef ACTION_ROW_COMPONENTS
     #define ACTION_ROW_COMPONENTS \
         DISCUSY_X(Button) DISCUSY_D \
+        DISCUSY_X(OverflowMenu) DISCUSY_D \
         DISCUSY_X(StringSelect) DISCUSY_D \
         DISCUSY_X(UserSelect) DISCUSY_D \
         DISCUSY_X(RoleSelect) DISCUSY_D \
@@ -5164,11 +5343,87 @@ namespace components {
         DISCUSY_VARIADIC_SETTER(set_components, action_row_component)
         decltype(auto) add_component(this auto&& self, action_row_component itm) { self.components.emplace_back(std::move(itm)); return std::forward<decltype(self)>(self); }
         decltype(auto) add_button(this auto&& self, Button btn) { self.components.emplace_back(std::move(btn)); return std::forward<decltype(self)>(self); }
+        decltype(auto) add_overflow_menu(this auto&& self, OverflowMenu menu) { self.components.emplace_back(std::move(menu)); return std::forward<decltype(self)>(self); }
         decltype(auto) add_string_select(this auto&& self, StringSelect sel) { self.components.emplace_back(std::move(sel)); return std::forward<decltype(self)>(self); }
         decltype(auto) add_user_select(this auto&& self, UserSelect sel) { self.components.emplace_back(std::move(sel)); return std::forward<decltype(self)>(self); }
         decltype(auto) add_role_select(this auto&& self, RoleSelect sel) { self.components.emplace_back(std::move(sel)); return std::forward<decltype(self)>(self); }
         decltype(auto) add_mentionable_select(this auto&& self, MentionableSelect sel) { self.components.emplace_back(std::move(sel)); return std::forward<decltype(self)>(self); }
         decltype(auto) add_channel_select(this auto&& self, ChannelSelect sel) { self.components.emplace_back(std::move(sel)); return std::forward<decltype(self)>(self); }
+    };
+
+    #pragma push_macro("COLLAPSIBLE_ITEM_CHILD_COMPONENTS")
+    #undef COLLAPSIBLE_ITEM_CHILD_COMPONENTS
+    #define COLLAPSIBLE_ITEM_CHILD_COMPONENTS \
+        DISCUSY_X(ActionRow) DISCUSY_D \
+        DISCUSY_X(Section) DISCUSY_D \
+        DISCUSY_X(TextDisplay) DISCUSY_D \
+        DISCUSY_X(MediaGallery) DISCUSY_D \
+        DISCUSY_X(File) DISCUSY_D \
+        DISCUSY_X(Separator)
+
+    struct collapsible_item_child_component : component_variant<collapsible_item_child_component,
+        #define DISCUSY_X(name) name
+        COLLAPSIBLE_ITEM_CHILD_COMPONENTS
+        #undef DISCUSY_X
+    > {
+        using component_variant::component_variant;
+
+        static collapsible_item_child_component create() noexcept {
+            return collapsible_item_child_component{};
+        }
+        template <typename T>
+        static collapsible_item_child_component create(T&& c) {
+            return collapsible_item_child_component{std::forward<T>(c)};
+        }
+        template <typename T>
+        decltype(auto) set_component(this auto&& self, T&& c) {
+            *self = std::forward<T>(c);
+            return std::forward<decltype(self)>(self);
+        }
+    };
+
+    struct collapsible_item {
+        std::string label{};
+        opt<std::string> description{};
+        opt<bool> expanded{};
+        std::vector<collapsible_item_child_component> components{};
+
+        static collapsible_item create(std::string label_ = {}, std::vector<collapsible_item_child_component> components_ = {}, opt<std::string> description_ = {}, opt<bool> expanded_ = {}) {
+            return collapsible_item{
+                .label = std::move(label_),
+                .description = std::move(description_),
+                .expanded = expanded_,
+                .components = std::move(components_),
+            };
+        }
+        decltype(auto) set_label(this auto&& self, std::string label_) { self.label = std::move(label_); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_description(this auto&& self, opt<std::string> description_) { self.description = std::move(description_); return std::forward<decltype(self)>(self); }
+        decltype(auto) set_expanded(this auto&& self, opt<bool> expanded_) noexcept { self.expanded = expanded_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_components(this auto&& self, std::vector<collapsible_item_child_component> components_) { self.components = std::move(components_); return std::forward<decltype(self)>(self); }
+        DISCUSY_VARIADIC_SETTER(set_components, collapsible_item_child_component)
+        decltype(auto) add_component(this auto&& self, collapsible_item_child_component itm) { self.components.emplace_back(std::move(itm)); return std::forward<decltype(self)>(self); }
+        decltype(auto) add_action_row(this auto&& self, ActionRow row) { self.components.emplace_back(std::move(row)); return std::forward<decltype(self)>(self); }
+        decltype(auto) add_section(this auto&& self, Section sec) { self.components.emplace_back(std::move(sec)); return std::forward<decltype(self)>(self); }
+        decltype(auto) add_text_display(this auto&& self, TextDisplay td) { self.components.emplace_back(std::move(td)); return std::forward<decltype(self)>(self); }
+        decltype(auto) add_text(this auto&& self, std::string content) { self.components.emplace_back(TextDisplay::create(std::move(content))); return std::forward<decltype(self)>(self); }
+        decltype(auto) add_media_gallery(this auto&& self, MediaGallery mg) { self.components.emplace_back(std::move(mg)); return std::forward<decltype(self)>(self); }
+        decltype(auto) add_file(this auto&& self, File f) { self.components.emplace_back(std::move(f)); return std::forward<decltype(self)>(self); }
+        decltype(auto) add_separator(this auto&& self, Separator sep = Separator::create()) { self.components.emplace_back(std::move(sep)); return std::forward<decltype(self)>(self); }
+    };
+
+    struct Collapsible {
+        component_type type{component_type::Collapsible};
+        opt<std::int32_t> id{};
+        std::vector<collapsible_item> items{};
+
+        static Collapsible create(std::vector<collapsible_item> items_ = {}) {
+            return Collapsible{.items = std::move(items_)};
+        }
+        decltype(auto) set_type(this auto&& self, component_type type_) noexcept { self.type = type_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_id(this auto&& self, opt<std::int32_t> id_) noexcept { self.id = id_; return std::forward<decltype(self)>(self); }
+        decltype(auto) set_items(this auto&& self, std::vector<collapsible_item> items_) { self.items = std::move(items_); return std::forward<decltype(self)>(self); }
+        DISCUSY_VARIADIC_SETTER(set_items, collapsible_item)
+        decltype(auto) add_item(this auto&& self, collapsible_item itm) { self.items.emplace_back(std::move(itm)); return std::forward<decltype(self)>(self); }
     };
 
     #pragma push_macro("CONTAINER_CHILD_COMPONENTS")
@@ -5179,7 +5434,8 @@ namespace components {
         DISCUSY_X(Section) DISCUSY_D \
         DISCUSY_X(MediaGallery) DISCUSY_D \
         DISCUSY_X(Separator) DISCUSY_D \
-        DISCUSY_X(File)
+        DISCUSY_X(File) DISCUSY_D \
+        DISCUSY_X(Collapsible)
     
     struct container_child_component : component_variant<container_child_component,
         #define DISCUSY_X(name) name
@@ -5224,6 +5480,7 @@ namespace components {
         decltype(auto) add_media_gallery(this auto&& self, MediaGallery mg) { self.components.emplace_back(std::move(mg)); return std::forward<decltype(self)>(self); }
         decltype(auto) add_separator(this auto&& self, Separator sep = Separator::create()) { self.components.emplace_back(std::move(sep)); return std::forward<decltype(self)>(self); }
         decltype(auto) add_file(this auto&& self, File f) { self.components.emplace_back(std::move(f)); return std::forward<decltype(self)>(self); }
+        decltype(auto) add_collapsible(this auto&& self, Collapsible col) { self.components.emplace_back(std::move(col)); return std::forward<decltype(self)>(self); }
         decltype(auto) set_accent_color(this auto&& self, opt<integer> accent_color_) noexcept { self.accent_color = accent_color_; return std::forward<decltype(self)>(self); }
         decltype(auto) set_spoiler(this auto&& self, opt<bool> spoiler_) noexcept { self.spoiler = spoiler_; return std::forward<decltype(self)>(self); }
     };
@@ -5602,6 +5859,9 @@ namespace message {
         decltype(auto) add_container(this auto&& self, components::Container container) {
             return std::forward<decltype(self)>(self).add_component(std::move(container));
         }
+        decltype(auto) add_collapsible(this auto&& self, components::Collapsible collapsible) {
+            return std::forward<decltype(self)>(self).add_component(std::move(collapsible));
+        }
         decltype(auto) add_section(this auto&& self, components::Section section) {
             return std::forward<decltype(self)>(self).add_component(std::move(section));
         }
@@ -5866,7 +6126,8 @@ namespace interaction {
         DISCUSY_X(FileUpload) DISCUSY_D \
         DISCUSY_X(RadioGroup) DISCUSY_D \
         DISCUSY_X(CheckboxGroup) DISCUSY_D \
-        DISCUSY_X(Checkbox)
+        DISCUSY_X(Checkbox) DISCUSY_D \
+        DISCUSY_X(ColorPicker)
 
     struct component_interaction_response : components::component_variant<component_interaction_response,
         #define DISCUSY_X(name) components::name##InteractionResponse
@@ -5910,6 +6171,7 @@ namespace interaction {
 
         [[nodiscard]] std::string_view text_value(this auto&& self, std::string_view target_custom_id) noexcept;
         [[nodiscard]] const std::vector<std::string>* select_values(this auto&& self, std::string_view target_custom_id) noexcept;
+        [[nodiscard]] std::optional<integer> color_value(this auto&& self, std::string_view target_custom_id) noexcept;
     };
 
     using interaction_data = std::variant<
@@ -6129,6 +6391,7 @@ namespace interaction {
         [[nodiscard]] std::string_view modal_custom_id(this auto&& self) noexcept;
         [[nodiscard]] std::string_view modal_text_value(this auto&& self, std::string_view custom_id) noexcept;
         [[nodiscard]] const std::vector<std::string>* modal_select_values(this auto&& self, std::string_view custom_id) noexcept;
+        [[nodiscard]] std::optional<integer> modal_color_value(this auto&& self, std::string_view custom_id) noexcept;
         [[nodiscard]] bool bot_can(this auto&& self, permissions::permissions perm) noexcept;
         [[nodiscard]] bool user_can(this auto&& self, permissions::permissions perm) noexcept;
         [[nodiscard]] const user::user* user_ptr(this auto&& self) noexcept;
@@ -6634,6 +6897,7 @@ struct glz::to<glz::JSON, discusy::components::name> { \
 GEN_COMPONENT_META(action_row_component, ACTION_ROW_COMPONENTS)
 GEN_COMPONENT_META(component, COMPONENTS)
 GEN_COMPONENT_META(section_accessory, SECTION_ACCESSORY)
+GEN_COMPONENT_META(collapsible_item_child_component, COLLAPSIBLE_ITEM_CHILD_COMPONENTS)
 GEN_COMPONENT_META(container_child_component, CONTAINER_CHILD_COMPONENTS)
 GEN_COMPONENT_META(label_child_component, LABEL_CHILD_COMPONENTS)
 
@@ -6705,6 +6969,7 @@ struct glz::to<glz::EETF, discusy::components::name> { \
 GEN_COMPONENT_ETF(action_row_component, ACTION_ROW_COMPONENTS)
 GEN_COMPONENT_ETF(component, COMPONENTS)
 GEN_COMPONENT_ETF(section_accessory, SECTION_ACCESSORY)
+GEN_COMPONENT_ETF(collapsible_item_child_component, COLLAPSIBLE_ITEM_CHILD_COMPONENTS)
 GEN_COMPONENT_ETF(container_child_component, CONTAINER_CHILD_COMPONENTS)
 GEN_COMPONENT_ETF(label_child_component, LABEL_CHILD_COMPONENTS)
 
@@ -6727,146 +6992,162 @@ GEN_COMPONENT_ETF(label_child_component, LABEL_CHILD_COMPONENTS)
 #pragma pop_macro("GEN_COMPONENT_META")
 #undef CONTAINER_CHILD_COMPONENTS
 #pragma pop_macro("CONTAINER_CHILD_COMPONENTS")
-#undef LABEL_CHILD_COMPONENTS
-#pragma pop_macro("LABEL_CHILD_COMPONENTS")
+#undef COLLAPSIBLE_ITEM_CHILD_COMPONENTS
+#pragma pop_macro("COLLAPSIBLE_ITEM_CHILD_COMPONENTS")
 #undef DISCUSY_X
 
-template <>
-struct glz::from<glz::JSON, discusy::interaction::component_interaction_response> {
-    template <auto Opts>
-    static void op(auto& wrapper, glz::is_context auto&& ctx, auto&& it, auto end) {
-        glz::raw_json_view raw;
-        glz::parse<glz::JSON>::template op<Opts>(raw, ctx, it, end);
-        if (static_cast<bool>(ctx.error)) [[unlikely]] return;
-
-        discusy::components::ir_type_extractor ext;
-
-        static constexpr glz::opts opts{
-            .null_terminated = false,
-            .error_on_unknown_keys = false,
-            .minified = true,
-        };
-        
-        if (glz::read<opts>(ext, raw.str)) {
-            ctx.error = glz::error_code::parse_error;
-            ctx.custom_error_message = "Failed to parse JSON for type extraction";
-            return;
-        }
-
-        const auto val = (ext.type && (std::to_underlying(*ext.type) > 0)) ? *ext.type : (ext.component_type) ? *ext.component_type : static_cast<discusy::components::component_type>(0);
-
-        if (std::to_underlying(val) == 0) {
-            ctx.error = glz::error_code::parse_error;
-            ctx.custom_error_message = "Failed to get type for component interaction response";
-            return;
-        }
-
-        switch (val) {
-            #pragma push_macro("DISCUSY_D")
-            #undef DISCUSY_D
-            #define DISCUSY_D
-            #define DISCUSY_X(name) \
-            case discusy::components::component_type::name: { \
-                auto& elem = wrapper.template emplace<discusy::components::name##InteractionResponse>(); \
-                if(glz::read<opts>(elem, raw.str)) { \
-                    ctx.error = glz::error_code::parse_error; \
-                    ctx.custom_error_message = "Failed to parse JSON for " #name " component interaction response"; \
-                    return; \
-                } \
-                break; \
-            }
-            COMMAND_INTERACTION_RESPONSE
-            #undef DISCUSY_X
-            #undef DISCUSY_D
-            #pragma pop_macro("DISCUSY_D")
-            default: {
-                ctx.error = glz::error_code::parse_error;
-                ctx.custom_error_message = "Unknown component interaction response type";
-                return;
-            }
-        }
-    }
+#pragma push_macro("GEN_IR_COMPONENT_META")
+#undef GEN_IR_COMPONENT_META
+#define GEN_IR_COMPONENT_META(type_name, macro) \
+template <> \
+struct glz::from<glz::JSON, type_name> { \
+    template <auto Opts> \
+    static void op(auto& wrapper, glz::is_context auto&& ctx, auto&& it, auto end) { \
+        glz::raw_json_view raw; \
+        glz::parse<glz::JSON>::template op<Opts>(raw, ctx, it, end); \
+        if (static_cast<bool>(ctx.error)) [[unlikely]] return; \
+        \
+        discusy::components::ir_type_extractor ext; \
+        \
+        static constexpr glz::opts opts{ \
+            .null_terminated = false, \
+            .error_on_unknown_keys = false, \
+            .minified = true, \
+        }; \
+        \
+        if (glz::read<opts>(ext, raw.str)) { \
+            ctx.error = glz::error_code::parse_error; \
+            ctx.custom_error_message = "Failed to parse JSON for type extraction"; \
+            return; \
+        } \
+        \
+        const auto val = (ext.type && (std::to_underlying(*ext.type) > 0)) ? *ext.type : (ext.component_type) ? *ext.component_type : static_cast<discusy::components::component_type>(0); \
+        \
+        if (std::to_underlying(val) == 0) { \
+            ctx.error = glz::error_code::parse_error; \
+            ctx.custom_error_message = "Failed to get type for component interaction response"; \
+            return; \
+        } \
+        \
+        switch (val) { \
+            macro /* NOLINT(bugprone-macro-parentheses) */ \
+            default: { \
+                ctx.error = glz::error_code::parse_error; \
+                ctx.custom_error_message = "Unknown component interaction response type"; \
+                return; \
+            } \
+        } \
+    } \
+}; \
+template <> \
+struct glz::to<glz::JSON, type_name> { \
+    template <auto Opts> \
+    static void op(auto&& wrapper, glz::is_context auto&& ctx, auto&&... args) { \
+        glz::to<glz::JSON, type_name::variant_base>::template op<Opts>( \
+            static_cast<const type_name::variant_base&>(wrapper), \
+            ctx, std::forward<decltype(args)>(args)... \
+        ); \
+    } \
 };
 
-template <>
-struct glz::to<glz::JSON, discusy::interaction::component_interaction_response> {
-    template <auto Opts>
-    static void op(auto&& wrapper, glz::is_context auto&& ctx, auto&&... args) {
-        glz::to<glz::JSON, discusy::interaction::component_interaction_response::variant_base>::template op<Opts>(
-            static_cast<const discusy::interaction::component_interaction_response::variant_base&>(wrapper),
-            ctx, std::forward<decltype(args)>(args)...
-        );
-    }
-};
+#pragma push_macro("DISCUSY_D")
+#undef DISCUSY_D
+#define DISCUSY_D
+#define DISCUSY_X(name) \
+case discusy::components::component_type::name: { \
+    auto& elem = wrapper.template emplace<discusy::components::name##InteractionResponse>(); \
+    if(glz::read<opts>(elem, raw.str)) { \
+        ctx.error = glz::error_code::parse_error; \
+        ctx.custom_error_message = "Failed to parse JSON for " #name " component interaction response"; \
+        return; \
+    } \
+    break; \
+}
+
+GEN_IR_COMPONENT_META(discusy::interaction::component_interaction_response, COMMAND_INTERACTION_RESPONSE)
+GEN_IR_COMPONENT_META(discusy::components::label_child_interaction_response, LABEL_CHILD_COMPONENTS)
+
+#undef DISCUSY_X
+#undef GEN_IR_COMPONENT_META
+#pragma pop_macro("GEN_IR_COMPONENT_META")
 
 #ifdef DISCUSY_USE_ETF
-template <>
-struct glz::from<glz::EETF, discusy::interaction::component_interaction_response> {
-    template <auto Opts>
-    static void op(auto& wrapper, glz::is_context auto& ctx, auto& it, auto end) {
-        auto start_it = it;
-        discusy::components::component_type ext_type{};
-        if (!discusy::components::detail::extract_ir_component_type<Opts>(ctx, it, end, ext_type)) {
-            it = start_it;
-            if (!static_cast<bool>(ctx.error)) {
-                ctx.error = glz::error_code::parse_error;
-                ctx.custom_error_message = "Failed to get type for component interaction response";
-            }
-            return;
-        }
-
-        switch (ext_type) {
-            #pragma push_macro("DISCUSY_D")
-            #undef DISCUSY_D
-            #define DISCUSY_D
-            #pragma push_macro("DISCUSY_X")
-            #undef DISCUSY_X
-            #define DISCUSY_X(name) \
-            case discusy::components::component_type::name: { \
-                auto& elem = wrapper.template emplace<discusy::components::name##InteractionResponse>(); \
-                auto parse_it = start_it; \
-                glz::parse<glz::EETF>::template op<glz::no_header_on<Opts>()>(elem, ctx, parse_it, end); \
-                if (static_cast<bool>(ctx.error)) [[unlikely]] { \
-                    ctx.custom_error_message = "Failed to parse ETF for " #name " component interaction response"; \
-                    return; \
-                } \
-                it = parse_it; \
-                break; \
-            }
-            COMMAND_INTERACTION_RESPONSE
-            #undef DISCUSY_X
-            #pragma pop_macro("DISCUSY_X")
-            #undef DISCUSY_D
-            #pragma pop_macro("DISCUSY_D")
-            default: {
-                it = start_it;
-                ctx.error = glz::error_code::parse_error;
-                ctx.custom_error_message = "Unknown component interaction response type";
-                return;
-            }
-        }
-    }
+#pragma push_macro("GEN_IR_COMPONENT_ETF")
+#undef GEN_IR_COMPONENT_ETF
+#define GEN_IR_COMPONENT_ETF(type_name, macro) \
+template <> \
+struct glz::from<glz::EETF, type_name> { \
+    template <auto Opts> \
+    static void op(auto& wrapper, glz::is_context auto& ctx, auto& it, auto end) { \
+        auto start_it = it; \
+        discusy::components::component_type ext_type{}; \
+        if (!discusy::components::detail::extract_ir_component_type<Opts>(ctx, it, end, ext_type)) { \
+            it = start_it; \
+            if (!static_cast<bool>(ctx.error)) { \
+                ctx.error = glz::error_code::parse_error; \
+                ctx.custom_error_message = "Failed to get type for component interaction response"; \
+            } \
+            return; \
+        } \
+        \
+        switch (ext_type) { \
+            macro /* NOLINT(bugprone-macro-parentheses) */ \
+            default: { \
+                it = start_it; \
+                ctx.error = glz::error_code::parse_error; \
+                ctx.custom_error_message = "Unknown component interaction response type"; \
+                return; \
+            } \
+        } \
+    } \
+}; \
+template <> \
+struct glz::to<glz::EETF, type_name> { \
+    template <auto Opts> \
+    static void op(auto&& wrapper, glz::is_context auto&& ctx, auto&& b, auto& ix) { \
+        glz::to<glz::EETF, type_name::variant_base>::template op<Opts>( \
+            static_cast<const type_name::variant_base&>(wrapper), \
+            ctx, b, ix \
+        ); \
+    } \
+    template <auto Opts> \
+    static void no_header(auto&& wrapper, glz::is_context auto&& ctx, auto&& b, auto& ix) { \
+        glz::to<glz::EETF, type_name::variant_base>::template no_header<Opts>( \
+            static_cast<const type_name::variant_base&>(wrapper), \
+            ctx, b, ix \
+        ); \
+    } \
 };
 
-template <>
-struct glz::to<glz::EETF, discusy::interaction::component_interaction_response> {
-    template <auto Opts>
-    static void op(auto&& wrapper, glz::is_context auto&& ctx, auto&& b, auto& ix) {
-        glz::to<glz::EETF, discusy::interaction::component_interaction_response::variant_base>::template op<Opts>(
-            static_cast<const discusy::interaction::component_interaction_response::variant_base&>(wrapper),
-            ctx, b, ix
-        );
-    }
-    template <auto Opts>
-    static void no_header(auto&& wrapper, glz::is_context auto&& ctx, auto&& b, auto& ix) {
-        glz::to<glz::EETF, discusy::interaction::component_interaction_response::variant_base>::template no_header<Opts>(
-            static_cast<const discusy::interaction::component_interaction_response::variant_base&>(wrapper),
-            ctx, b, ix
-        );
-    }
-};
+#pragma push_macro("DISCUSY_X")
+#undef DISCUSY_X
+#define DISCUSY_X(name) \
+case discusy::components::component_type::name: { \
+    auto& elem = wrapper.template emplace<discusy::components::name##InteractionResponse>(); \
+    auto parse_it = start_it; \
+    glz::parse<glz::EETF>::template op<glz::no_header_on<Opts>()>(elem, ctx, parse_it, end); \
+    if (static_cast<bool>(ctx.error)) [[unlikely]] { \
+        ctx.custom_error_message = "Failed to parse ETF for " #name " component interaction response"; \
+        return; \
+    } \
+    it = parse_it; \
+    break; \
+}
+
+GEN_IR_COMPONENT_ETF(discusy::interaction::component_interaction_response, COMMAND_INTERACTION_RESPONSE)
+GEN_IR_COMPONENT_ETF(discusy::components::label_child_interaction_response, LABEL_CHILD_COMPONENTS)
+
+#undef DISCUSY_X
+#pragma pop_macro("DISCUSY_X")
+#undef GEN_IR_COMPONENT_ETF
+#pragma pop_macro("GEN_IR_COMPONENT_ETF")
 #endif
 
+#undef DISCUSY_D
+#pragma pop_macro("DISCUSY_D")
+
+#undef LABEL_CHILD_COMPONENTS
+#pragma pop_macro("LABEL_CHILD_COMPONENTS")
 #undef COMMAND_INTERACTION_RESPONSE
 #pragma pop_macro("COMMAND_INTERACTION_RESPONSE")
 #undef DISCUSY_X

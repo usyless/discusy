@@ -326,3 +326,196 @@ TEST_CASE("Embed: audio type and embed_audio JSON/ETF roundtrip", "[embed][json]
     CHECK(etf_parsed.audio->content_type == "audio/mpeg");
     CHECK(etf_parsed.audio->description == "Sample audio clip");
 }
+
+TEST_CASE("Components: Thumbnail size, Collapsible, OverflowMenu, MenuActionItem, ColorPicker", "[components][json][etf]") {
+    SECTION("Thumbnail with size JSON and ETF roundtrip") {
+        std::string raw_json = R"({"type":11,"size":1,"media":{"url":"https://example.com/preview.webp"}})";
+
+        discusy::components::section_accessory acc;
+        REQUIRE_FALSE(discusy::json::parse(acc, raw_json));
+        REQUIRE(acc.is<discusy::components::Thumbnail>());
+        const auto* thumb = acc.get_if<discusy::components::Thumbnail>();
+        REQUIRE(thumb != nullptr);
+        REQUIRE(thumb->size.has_value());
+        CHECK(*thumb->size == discusy::components::thumbnail_size::Large);
+        CHECK(thumb->media.url == "https://example.com/preview.webp");
+
+        std::string etf_out;
+        REQUIRE_FALSE(glz::write_etf(acc, etf_out));
+        discusy::components::section_accessory etf_acc;
+        REQUIRE_FALSE(glz::read_etf(etf_acc, etf_out));
+        REQUIRE(etf_acc.is<discusy::components::Thumbnail>());
+        CHECK(etf_acc.get_if<discusy::components::Thumbnail>()->size == discusy::components::thumbnail_size::Large);
+    }
+
+    SECTION("Collapsible at top-level and inside Container JSON and ETF roundtrip") {
+        auto item1 = discusy::components::collapsible_item::create("New Content")
+            .set_description("Highlights")
+            .set_expanded(true)
+            .add_text("Hello world");
+        auto col = discusy::components::Collapsible::create().add_item(std::move(item1));
+        auto container = discusy::components::Container::create().add_collapsible(col);
+
+        const discusy::components::component comp = container;
+        std::string json_out;
+        REQUIRE_FALSE(discusy::json::write(comp, json_out));
+        CHECK(json_out.contains("\"type\":24"));
+        CHECK(json_out.contains("\"label\":\"New Content\""));
+        CHECK(json_out.contains("\"expanded\":true"));
+
+        discusy::components::component decoded;
+        REQUIRE_FALSE(discusy::json::parse(decoded, json_out));
+        REQUIRE(decoded.is<discusy::components::Container>());
+        const auto* dec_container = decoded.get_if<discusy::components::Container>();
+        REQUIRE(dec_container->components.size() == 1);
+        REQUIRE(dec_container->components[0].is<discusy::components::Collapsible>());
+        const auto* dec_col = dec_container->components[0].get_if<discusy::components::Collapsible>();
+        REQUIRE(dec_col->items.size() == 1);
+        CHECK(dec_col->items[0].label == "New Content");
+        CHECK(dec_col->items[0].description == "Highlights");
+        CHECK(dec_col->items[0].expanded == true);
+        REQUIRE(dec_col->items[0].components.size() == 1);
+        REQUIRE(dec_col->items[0].components[0].is<discusy::components::TextDisplay>());
+        CHECK(dec_col->items[0].components[0].get_if<discusy::components::TextDisplay>()->content == "Hello world");
+
+        std::string etf_out;
+        REQUIRE_FALSE(glz::write_etf(comp, etf_out));
+        discusy::components::component etf_decoded;
+        REQUIRE_FALSE(glz::read_etf(etf_decoded, etf_out));
+        REQUIRE(etf_decoded.is<discusy::components::Container>());
+        const auto* etf_col = etf_decoded.get_if<discusy::components::Container>()->components[0].get_if<discusy::components::Collapsible>();
+        REQUIRE(etf_col != nullptr);
+        REQUIRE(etf_col->items.size() == 1);
+        CHECK(etf_col->items[0].label == "New Content");
+    }
+
+    SECTION("OverflowMenu and MenuActionItem inside ActionRow and Section accessory") {
+        auto grp1 = discusy::components::overflow_menu_group::create()
+            .set_label("Additional Actions")
+            .add_item(discusy::components::MenuActionItem::create("Kick", "kick", discusy::components::menu_action_item_style::Default))
+            .add_item(discusy::components::MenuActionItem::create("Ban", "ban", discusy::components::menu_action_item_style::Danger));
+        auto grp2 = discusy::components::overflow_menu_group::create()
+            .add_item(discusy::components::MenuActionItem::create("View History")
+                .set_style(discusy::components::menu_action_item_style::Link)
+                .set_url("https://discord.com/developers/docs"));
+        auto menu = discusy::components::OverflowMenu::create()
+            .add_group(std::move(grp1))
+            .add_group(std::move(grp2));
+
+        auto row = discusy::components::ActionRow::create()
+            .add_button(discusy::components::Button::create(discusy::components::button_style::Primary, "Mute", "mute"))
+            .add_overflow_menu(menu);
+
+        const discusy::components::component row_comp = row;
+        std::string json_out;
+        REQUIRE_FALSE(discusy::json::write(row_comp, json_out));
+        CHECK(json_out.contains("\"type\":25"));
+        CHECK(json_out.contains("\"type\":26"));
+
+        discusy::components::component decoded_row_comp;
+        REQUIRE_FALSE(discusy::json::parse(decoded_row_comp, json_out));
+        REQUIRE(decoded_row_comp.is<discusy::components::ActionRow>());
+        const auto* dec_row = decoded_row_comp.get_if<discusy::components::ActionRow>();
+        REQUIRE(dec_row->components.size() == 2);
+        REQUIRE(dec_row->components[1].is<discusy::components::OverflowMenu>());
+        const auto* dec_menu = dec_row->components[1].get_if<discusy::components::OverflowMenu>();
+        REQUIRE(dec_menu->groups.size() == 2);
+        CHECK(dec_menu->groups[0].label == "Additional Actions");
+        REQUIRE(dec_menu->groups[0].components.size() == 2);
+        CHECK(dec_menu->groups[0].components[1].style == discusy::components::menu_action_item_style::Danger);
+        CHECK(dec_menu->groups[1].components[0].style == discusy::components::menu_action_item_style::Link);
+        CHECK(dec_menu->groups[1].components[0].url == "https://discord.com/developers/docs");
+
+        // Also test as Section accessory via ETF
+        auto sec = discusy::components::Section::create()
+            .add_text("Section with overflow menu")
+            .set_overflow_menu_accessory(std::move(menu));
+        const discusy::components::component sec_comp = sec;
+        std::string etf_out;
+        REQUIRE_FALSE(glz::write_etf(sec_comp, etf_out));
+        discusy::components::component etf_sec_comp;
+        REQUIRE_FALSE(glz::read_etf(etf_sec_comp, etf_out));
+        REQUIRE(etf_sec_comp.is<discusy::components::Section>());
+        CHECK(etf_sec_comp.get_if<discusy::components::Section>()->accessory.is<discusy::components::OverflowMenu>());
+    }
+
+    SECTION("ColorPicker inside Label and LabelInteractionResponse modal submit") {
+        auto label = discusy::components::Label::create("Accent color")
+            .set_description("Used on your team's cards.")
+            .set_color_picker(discusy::components::ColorPicker::create("accent_color", true, 5793266));
+
+        const discusy::components::component comp = label;
+        std::string json_out;
+        REQUIRE_FALSE(discusy::json::write(comp, json_out));
+        CHECK(json_out.contains("\"type\":28"));
+        CHECK(json_out.contains("\"default\":5793266"));
+
+        discusy::components::component dec_comp;
+        REQUIRE_FALSE(discusy::json::parse(dec_comp, json_out));
+        REQUIRE(dec_comp.is<discusy::components::Label>());
+        const auto* dec_cp = dec_comp.get_if<discusy::components::Label>()->component.get_if<discusy::components::ColorPicker>();
+        REQUIRE(dec_cp != nullptr);
+        CHECK(dec_cp->custom_id == "accent_color");
+        CHECK(dec_cp->required == true);
+        CHECK(dec_cp->default_ == 5793266);
+
+        // Modal submit interaction data with Label wrapping ColorPicker (set and null)
+        std::string submit_json = R"({"custom_id":"team_setup","components":[{"type":18,"id":1,"component":{"type":28,"id":2,"custom_id":"accent_color","value":5763719}},{"type":18,"id":3,"component":{"type":28,"id":4,"custom_id":"banner_color","value":null}}]})";
+
+        discusy::interaction::modal_component_data modal{};
+        REQUIRE_FALSE(discusy::json::parse(modal, submit_json));
+        REQUIRE(modal.components.size() == 2);
+        REQUIRE(modal.components[0].is<discusy::components::LabelInteractionResponse>());
+        const auto* lbl0 = modal.components[0].get_if<discusy::components::LabelInteractionResponse>();
+        REQUIRE(lbl0->component.is<discusy::components::ColorPickerInteractionResponse>());
+        CHECK(lbl0->component.get_if<discusy::components::ColorPickerInteractionResponse>()->value == 5763719);
+
+        const auto* lbl1 = modal.components[1].get_if<discusy::components::LabelInteractionResponse>();
+        REQUIRE(lbl1->component.is<discusy::components::ColorPickerInteractionResponse>());
+        CHECK_FALSE(lbl1->component.get_if<discusy::components::ColorPickerInteractionResponse>()->value.has_value());
+
+        // ETF roundtrip of modal_component_data with LabelInteractionResponse
+        std::string etf_out;
+        REQUIRE_FALSE(glz::write_etf(modal, etf_out));
+        discusy::interaction::modal_component_data etf_modal{};
+        REQUIRE_FALSE(glz::read_etf(etf_modal, etf_out));
+        REQUIRE(etf_modal.components.size() == 2);
+        const auto* etf_lbl0 = etf_modal.components[0].get_if<discusy::components::LabelInteractionResponse>();
+        REQUIRE(etf_lbl0 != nullptr);
+        REQUIRE(etf_lbl0->component.is<discusy::components::ColorPickerInteractionResponse>());
+        CHECK(etf_lbl0->component.get_if<discusy::components::ColorPickerInteractionResponse>()->value == 5763719);
+    }
+
+    SECTION("Glaze key renames (default / inline) and optional GenericSelect id") {
+        std::string out;
+
+        auto ef = discusy::message::embed_field::create("k", "v", true);
+        REQUIRE_FALSE(discusy::json::write(ef, out));
+        CHECK(out.contains("\"inline\":true"));
+        CHECK_FALSE(out.contains("\"inline_\""));
+
+        auto cb = discusy::components::Checkbox::create("cb_1", true);
+        REQUIRE_FALSE(discusy::json::write(cb, out));
+        CHECK(out.contains("\"default\":true"));
+        CHECK_FALSE(out.contains("\"default_\""));
+
+        auto cgo = discusy::components::checkbox_group_option::create("v1", "L1", std::nullopt, true);
+        REQUIRE_FALSE(discusy::json::write(cgo, out));
+        CHECK(out.contains("\"default\":true"));
+        CHECK_FALSE(out.contains("\"default_\""));
+
+        auto rgo = discusy::components::radio_group_options::create("v1", "L1", std::nullopt, true);
+        REQUIRE_FALSE(discusy::json::write(rgo, out));
+        CHECK(out.contains("\"default\":true"));
+        CHECK_FALSE(out.contains("\"default_\""));
+
+        auto so = discusy::components::select_option::create("L1", "v1", std::nullopt, std::nullopt, true);
+        REQUIRE_FALSE(discusy::json::write(so, out));
+        CHECK(out.contains("\"default\":true"));
+        CHECK_FALSE(out.contains("\"default_\""));
+
+        auto us = discusy::components::UserSelect::create("user_sel");
+        REQUIRE_FALSE(discusy::json::write(us, out));
+        CHECK_FALSE(out.contains("\"id\""));
+    }
+}

@@ -669,8 +669,8 @@ inline std::string_view interaction::modal_component_data::text_value(this auto&
         }
 
         if (const auto* label = wrapper.template get_if<components::LabelInteractionResponse>()) {
-            if (const auto* inner = label->component.template get_if<components::TextInput>()) {
-                if (inner->custom_id == target_custom_id && inner->value) return *inner->value;
+            if (const auto* inner = label->component.template get_if<components::TextInputInteractionResponse>()) {
+                if (inner->custom_id == target_custom_id) return inner->value;
             }
         }
     }
@@ -681,9 +681,32 @@ inline const std::vector<std::string>* interaction::modal_component_data::select
     for (const auto& wrapper : self.components) {
         if (const auto* ss = wrapper.template get_if<components::StringSelectInteractionResponse>()) {
             if (ss->custom_id == target_custom_id) return &ss->values;
+            continue;
+        }
+
+        if (const auto* label = wrapper.template get_if<components::LabelInteractionResponse>()) {
+            if (const auto* inner = label->component.template get_if<components::StringSelectInteractionResponse>()) {
+                if (inner->custom_id == target_custom_id) return &inner->values;
+            }
         }
     }
     return nullptr;
+}
+
+inline std::optional<integer> interaction::modal_component_data::color_value(this auto&& self, const std::string_view target_custom_id) noexcept {
+    for (const auto& wrapper : self.components) {
+        if (const auto* cp = wrapper.template get_if<components::ColorPickerInteractionResponse>()) {
+            if (cp->custom_id == target_custom_id) return cp->value;
+            continue;
+        }
+
+        if (const auto* label = wrapper.template get_if<components::LabelInteractionResponse>()) {
+            if (const auto* inner = label->component.template get_if<components::ColorPickerInteractionResponse>()) {
+                if (inner->custom_id == target_custom_id) return inner->value;
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 // ---------------------------------------------------------------------------
@@ -1029,6 +1052,11 @@ inline std::string_view interaction::interaction::modal_text_value(this auto&& s
 inline const std::vector<std::string>* interaction::interaction::modal_select_values(this auto&& self, const std::string_view custom_id) noexcept {
     const auto* d = self.modal_data();
     return d ? d->select_values(custom_id) : nullptr;
+}
+
+inline std::optional<integer> interaction::interaction::modal_color_value(this auto&& self, const std::string_view custom_id) noexcept {
+    const auto* d = self.modal_data();
+    return d ? d->color_value(custom_id) : std::nullopt;
 }
 
 inline bool interaction::interaction::bot_can(this auto&& self, const permissions::permissions perm) noexcept {
