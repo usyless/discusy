@@ -40,6 +40,7 @@ add_library(${PROJECT_NAME} STATIC
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_box/crypto_box_seal.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_box/curve25519xsalsa20poly1305/box_curve25519xsalsa20poly1305.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_core/ed25519/ref10/ed25519_ref10.c"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_core/ed25519/ref10/safegcd.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_core/ed25519/ref10/fe_25_5/base.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_core/ed25519/ref10/fe_25_5/base2.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_core/ed25519/ref10/fe_25_5/constants.h"
@@ -69,10 +70,22 @@ add_library(${PROJECT_NAME} STATIC
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_generichash/blake2b/ref/generichash_blake2b.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_generichash/crypto_generichash.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_hash/crypto_hash.c"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_hash/sha256/armsha2/hash_sha256_armsha2.c"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_hash/sha256/armsha2/hash_sha256_armsha2.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_hash/sha256/cp/hash_sha256_cp.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_hash/sha256/hash_sha256.c"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_hash/sha256/shani/hash_sha256_shani.c"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_hash/sha256/shani/hash_sha256_shani.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_hash/sha512/cp/hash_sha512_cp.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_hash/sha512/hash_sha512.c"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_ipcrypt/crypto_ipcrypt.c"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_ipcrypt/implementations.h"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_ipcrypt/ipcrypt_aesni.c"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_ipcrypt/ipcrypt_aesni.h"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_ipcrypt/ipcrypt_armcrypto.c"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_ipcrypt/ipcrypt_armcrypto.h"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_ipcrypt/ipcrypt_soft.c"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_ipcrypt/ipcrypt_soft.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_kdf/blake2b/kdf_blake2b.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_kdf/crypto_kdf.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_kdf/hkdf/kdf_hkdf_sha256.c"
@@ -137,12 +150,15 @@ add_library(${PROJECT_NAME} STATIC
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_sign/ed25519/sign_ed25519.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/dolbeau/chacha20_dolbeau-avx2.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/dolbeau/chacha20_dolbeau-avx2.h"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/dolbeau/chacha20_dolbeau-avx512.c"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/dolbeau/chacha20_dolbeau-avx512.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/dolbeau/chacha20_dolbeau-ssse3.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/dolbeau/chacha20_dolbeau-ssse3.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/dolbeau/u0.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/dolbeau/u1.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/dolbeau/u4.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/dolbeau/u8.h"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/dolbeau/u16.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/ref/chacha20_ref.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/chacha20/stream_chacha20.c"
@@ -156,12 +172,15 @@ add_library(${PROJECT_NAME} STATIC
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/salsa20/xmm6/salsa20_xmm6.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/salsa20/xmm6int/salsa20_xmm6int-avx2.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/salsa20/xmm6int/salsa20_xmm6int-avx2.h"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/salsa20/xmm6int/salsa20_xmm6int-avx512.c"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/salsa20/xmm6int/salsa20_xmm6int-avx512.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/salsa20/xmm6int/salsa20_xmm6int-sse2.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/salsa20/xmm6int/salsa20_xmm6int-sse2.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/salsa20/xmm6int/u0.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/salsa20/xmm6int/u1.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/salsa20/xmm6int/u4.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/salsa20/xmm6int/u8.h"
+    "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/salsa20/xmm6int/u16.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_stream/xsalsa20/stream_xsalsa20.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/crypto_verify/verify.c"
     "${libsodium_SOURCE_DIR}/src/libsodium/include/sodium.h"
@@ -230,6 +249,7 @@ add_library(${PROJECT_NAME} STATIC
     "${libsodium_SOURCE_DIR}/src/libsodium/include/sodium/private/ed25519_ref10_fe_51.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/include/sodium/private/implementations.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/include/sodium/private/mutex.h"
+    "${libsodium_SOURCE_DIR}/src/libsodium/include/sodium/private/sha256_transform.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/include/sodium/private/sse2_64_32.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/include/sodium/randombytes.h"
     "${libsodium_SOURCE_DIR}/src/libsodium/include/sodium/randombytes_internal_random.h"
@@ -292,10 +312,10 @@ if(CMAKE_C_COMPILER_ID STREQUAL "Clang" AND CMAKE_C_COMPILER_FRONTEND_VARIANT ST
     )
 endif()
 
-# Variables that need to be exported to version.h".in
-set(VERSION 1.0.22)
-set(SODIUM_LIBRARY_VERSION_MAJOR 30)
-set(SODIUM_LIBRARY_VERSION_MINOR 0)
+# Variables that need to be exported to version.h.in
+set(VERSION 1.0.23)
+set(SODIUM_LIBRARY_VERSION_MAJOR 26)
+set(SODIUM_LIBRARY_VERSION_MINOR 5)
 set(SODIUM_LIBRARY_MINIMAL_DEF "#define SODIUM_LIBRARY_MINIMAL 1" CACHE STRING "" FORCE)
 
 configure_file(

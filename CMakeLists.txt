@@ -119,7 +119,7 @@ set_tracked_cache_version(DISCUSY_USYLIBPP_VERSION "main" "Version (git tag/bran
 set_tracked_cache_version(DISCUSY_ZSTD_VERSION "1.6.0" "Version (git tag/branch) to use for zstd - without the leading v")
 set_tracked_cache_version(DISCUSY_BOOST_VERSION "boost-1.93.0" "Version (git tag/branch) to use for boost")
 set_tracked_cache_version(DISCUSY_OPENSSL_VERSION "4.1.1" "Version (git tag/branch) to use for openssl")
-set_tracked_cache_version(DISCUSY_LIBSODIUM_VERSION "1.0.22-RELEASE" "Version (git tag/branch) to use for libsodium")
+set_tracked_cache_version(DISCUSY_LIBSODIUM_VERSION "1.0.23-RELEASE" "Version (git tag/branch) to use for libsodium")
 set_tracked_cache_version(DISCUSY_NLOHMANN_JSON_VERSION "v3.12.0" "Version (git tag/branch) to use for nlohmann json")
 set_tracked_cache_version(DISCUSY_MLSPP_VERSION "fc724c3100ce3b5d8565dbd6d93648a440991a8c" "Version (git tag/branch) to use for mlspp")
 set_tracked_cache_version(DISCUSY_LIBDAVE_VERSION "v1.3.0/cpp" "Version (git tag/branch) to use for libdave")
