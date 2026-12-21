@@ -143,6 +143,15 @@ target_link_libraries(${PROJECT_NAME} PRIVATE discusy::discusy)
 | `DISCUSY_BUILD_TESTS` | `OFF` | Build unit and integration tests. |
 | `DISCUSY_BUILD_EXAMPLES` | `OFF` | Build discusy examples. |
 
+### Checking Dependency Versions
+To check whether the dependency versions pinned in `CMakeLists.txt` match the latest upstream releases (requires `git`, no build directory needed):
+
+```bash
+cmake -P cmake/CheckDependencies.cmake
+```
+
+Pass `-DFAIL_ON_OUTDATED=ON` to exit with a non-zero status if updates are available, or run `cmake --build build --target check_dependencies` from an existing top-level build directory.
+
 ## Quickstart
 
 Create a bot to handle slash commands

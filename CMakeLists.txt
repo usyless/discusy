@@ -720,4 +720,10 @@ if(PROJECT_IS_TOP_LEVEL)
     if(DISCUSY_BUILD_EXAMPLES)
         add_subdirectory(examples)
     endif()
+
+    add_custom_target(check_dependencies
+        COMMAND "${CMAKE_COMMAND}" -P "${PROJECT_SOURCE_DIR}/cmake/CheckDependencies.cmake"
+        COMMENT "[${PROJECT_NAME}] Checking for newer dependency versions..."
+        USES_TERMINAL
+    )
 endif()
