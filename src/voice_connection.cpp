@@ -566,6 +566,7 @@ void connection::destruct() {
     ++session_generation_;
 
     closed_.store(true, std::memory_order_release);
+    on_escalation_ = {};
 
     if (auto* const udp = udp_client()) udp->close();
 
@@ -1783,7 +1784,7 @@ void connection::stop_heartbeat() {
 
 void connection::udp_on_error_cb::operator()(const boost::system::error_code& ec) const {
     const auto self = s.lock();
-    if (!self) return;
+    if (!self || self->closed_.load(std::memory_order_acquire)) return;
 
     boost::asio::post(self->strand_, [s = s, ec] {
         if (const auto self = s.lock()) self->handle_udp_failure(ec);

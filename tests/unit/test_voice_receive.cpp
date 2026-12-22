@@ -290,9 +290,11 @@ TEST_CASE("Voice: UDP client RTP receive decrypts extensions, padding, and filte
 }
 
 TEST_CASE("Voice: connection receive filters are thread-safe", "[voice][receive][threads]") {
+    boost::asio::ssl::context ssl_ctx{boost::asio::ssl::context::tls_client};
     discusy::ctx::io_context io_ctx{2};
     discusy::state st{
-        .client{st.ssl_ctx, io_ctx},
+        .ssl_ctx{ssl_ctx},
+        .client{ssl_ctx, io_ctx},
         .timers{io_ctx},
         .gateway_callbacks{io_ctx},
         .shards_ready{io_ctx},

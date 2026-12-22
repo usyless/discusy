@@ -6,7 +6,8 @@ bot::bot(std::uint32_t threads) :
     cfg_{setup_cfg(threads)},
     io_ctx{static_cast<int>(cfg_.threads)},
     state_{
-        .client{state_.ssl_ctx, io_ctx},
+        .ssl_ctx{ssl_ctx_},
+        .client{ssl_ctx_, io_ctx},
         .timers{io_ctx},
         .gateway_callbacks{io_ctx},
         .shards_ready{io_ctx},
@@ -39,7 +40,8 @@ bot::bot(config cfg, bool add_voice_intent) :
     cfg_{setup_cfg(cfg, add_voice_intent)},
     io_ctx{static_cast<int>(cfg_.threads)},
     state_{
-        .client{state_.ssl_ctx, io_ctx},
+        .ssl_ctx{ssl_ctx_},
+        .client{ssl_ctx_, io_ctx},
         .timers{io_ctx},
         .gateway_callbacks{io_ctx},
         .shards_ready{io_ctx},
@@ -64,7 +66,8 @@ bot::bot(const std::filesystem::path& cfg_path, opt<send_event::update_presence>
     cfg_{setup_cfg(cfg_path, std::move(initial_presence), add_voice_intent)},
     io_ctx{static_cast<int>(cfg_.threads)},
     state_{
-        .client{state_.ssl_ctx, io_ctx},
+        .ssl_ctx{ssl_ctx_},
+        .client{ssl_ctx_, io_ctx},
         .timers{io_ctx},
         .gateway_callbacks{io_ctx},
         .shards_ready{io_ctx},
@@ -86,6 +89,20 @@ bot::bot(const std::filesystem::path& cfg_path, opt<send_event::update_presence>
 }
 
 void bot::run(const bool wait) {
+    {
+        const std::scoped_lock lock{lifecycle_mtx_};
+        if (lifecycle_ == lifecycle_state::running) {
+            throw std::logic_error("Bot is already running");
+        }
+        if (lifecycle_ != lifecycle_state::idle) {
+            throw std::logic_error("Bot cannot be restarted after stop()");
+        }
+        lifecycle_ = lifecycle_state::running;
+        // Reserve one worker slot for either the calling thread (wait == true)
+        // or the final background worker thread (wait == false).
+        active_workers_ = 1;
+    }
+
     DISCUSY_LOG(log::level::info, log::category::bot, "Starting bot (threads={}, http_only={})", cfg_.threads, http_only_);
     state_.application_id.clear();
     state_.gateway_url.clear();
@@ -108,22 +125,51 @@ void bot::run(const bool wait) {
 
     state_.shards_ready_counter.reset();
 
-    setup_clients(wait);
-    if (!http_only_) {
-        start_shards();
+    try {
+        setup_clients(wait);
+        if (!stop_requested_.load(std::memory_order_acquire)) {
+            if (!http_only_) {
+                start_shards();
+            }
+            client.start();
+        }
+    } catch (...) {
+        {
+            const std::scoped_lock lock{lifecycle_mtx_};
+            if (active_workers_ > 0) --active_workers_;
+            if (active_workers_ == 0) {
+                lifecycle_ = lifecycle_state::stopped;
+                lifecycle_cv_.notify_all();
+            }
+        }
+        stop();
+        throw;
     }
-
-    client.start();
 
     if (wait) {
         worker();
+        wait_for_workers_and_join(std::chrono::seconds{5});
     } else {
-        worker_threads.emplace_back(&bot::worker, this);
+        try {
+            const std::scoped_lock lock{lifecycle_mtx_};
+            worker_threads.emplace_back(&bot::worker, this);
+        } catch (...) {
+            {
+                const std::scoped_lock lock{lifecycle_mtx_};
+                if (active_workers_ > 0) --active_workers_;
+                if (active_workers_ == 0) {
+                    lifecycle_ = lifecycle_state::stopped;
+                    lifecycle_cv_.notify_all();
+                }
+            }
+            stop();
+            throw;
+        }
     }
 }
 
 bool bot::send_request_guild_members(send_event::request_guild_members members) {
-    if (!members.guild_id) return false;
+    if (!members.guild_id || stop_requested_.load(std::memory_order_acquire)) return false;
 
     {
     const std::unique_lock lock{shards_mutex, std::chrono::milliseconds{500}};
@@ -147,7 +193,7 @@ bool bot::send_request_guild_members(send_event::request_guild_members members) 
 }
 
 bool bot::send_request_channel_info(send_event::request_channel_info info) {
-    if (!info.guild_id) return false;
+    if (!info.guild_id || stop_requested_.load(std::memory_order_acquire)) return false;
 
     {
     const std::unique_lock lock{shards_mutex, std::chrono::milliseconds{500}};
@@ -171,7 +217,7 @@ bool bot::send_request_channel_info(send_event::request_channel_info info) {
 }
 
 bool bot::request_soundboard_sounds(send_event::request_soundboard_sounds sounds) {
-    if (sounds.guild_ids.empty()) return false;
+    if (sounds.guild_ids.empty() || stop_requested_.load(std::memory_order_acquire)) return false;
 
     bool success = true;
 
@@ -208,6 +254,7 @@ bool bot::request_soundboard_sounds(send_event::request_soundboard_sounds sounds
 }
 
 bool bot::set_presence(send_event::update_presence presence) {
+    if (stop_requested_.load(std::memory_order_acquire)) return false;
     send_event::update_presence_payload const payload{presence};
     std::string encoded;
     if (gateway_protocol::write(payload, encoded, json_logger)) return false;
@@ -235,22 +282,58 @@ bool bot::set_presence(send_event::update_presence presence) {
     return true;
 }
 
-void bot::stop() {
-    if (shards_stop_requested.exchange(true)) return;
-    DISCUSY_LOG(log::level::info, log::category::bot, "Stopping bot");
+void bot::stop(const std::chrono::milliseconds drain_timeout) {
+    bool trigger_teardown = false;
+    bool on_worker = false;
 
-    timers.clear();
+    {
+        const std::scoped_lock lock{lifecycle_mtx_};
+        on_worker = is_worker_thread_locked();
+        stop_requested_.store(true, std::memory_order_release);
+        shards_stop_requested.store(true, std::memory_order_release);
 
-    if (!http_only_) {
-        stop_shards();
+        if (lifecycle_ == lifecycle_state::idle) {
+            lifecycle_ = lifecycle_state::stopped;
+            trigger_teardown = true;
+        } else if (lifecycle_ == lifecycle_state::running) {
+            lifecycle_ = lifecycle_state::stopping;
+            trigger_teardown = true;
+        }
     }
-    stop_workers();
-    client.stop();
+
+    if (trigger_teardown) {
+        initiate_shutdown();
+    }
+
+    if (on_worker) {
+        return;
+    }
+
+    wait_for_workers_and_join(drain_timeout);
+}
+
+void bot::wait() {
+    {
+        const std::scoped_lock lock{lifecycle_mtx_};
+        if (is_worker_thread_locked()) {
+            throw std::logic_error("Cannot call bot::wait() from a worker thread");
+        }
+    }
+    wait_for_workers_and_join(std::nullopt);
+}
+
+bool bot::is_running() const noexcept {
+    const std::scoped_lock lock{lifecycle_mtx_};
+    return lifecycle_ == lifecycle_state::running;
+}
+
+bool bot::is_stopped() const noexcept {
+    const std::scoped_lock lock{lifecycle_mtx_};
+    return lifecycle_ == lifecycle_state::stopped;
 }
 
 bot::~bot() {
     stop();
-    worker_threads.clear();
 }
 
 std::string bot::get_application_id() {
@@ -269,7 +352,7 @@ discusy::user::user bot::get_me() {
 }
 
 bool bot::update_voice_state(send_event::update_voice_state state) {
-    if (!state.guild_id) return false;
+    if (!state.guild_id || stop_requested_.load(std::memory_order_acquire)) return false;
 
     {
     const std::unique_lock lock{shards_mutex, std::chrono::milliseconds{500}};
@@ -371,6 +454,31 @@ void bot::construct() {
 }
 
 void bot::worker() {
+    const auto tid = std::this_thread::get_id();
+    {
+        const std::scoped_lock lock{lifecycle_mtx_};
+        active_worker_ids_.emplace_back(tid);
+    }
+
+    struct worker_exit_guard {
+        bot* self;
+        std::thread::id id;
+
+        ~worker_exit_guard() noexcept {
+            const std::scoped_lock lock{self->lifecycle_mtx_};
+            std::erase(self->active_worker_ids_, id);
+            if (self->active_workers_ > 0) {
+                --self->active_workers_;
+            }
+            if (self->active_workers_ == 0) {
+                if (self->lifecycle_ == lifecycle_state::stopping) {
+                    self->lifecycle_ = lifecycle_state::stopped;
+                }
+                self->lifecycle_cv_.notify_all();
+            }
+        }
+    } exit_guard{this, tid};
+
     while (true) {
         try {
             io_ctx->run();
@@ -394,26 +502,60 @@ void bot::worker() {
 }
 
 void bot::sharding_required() {
+    if (stop_requested_.load(std::memory_order_acquire)) return;
+
     if (!shards_restarting_.exchange(true)) {
         DISCUSY_LOG(log::level::warn, log::category::bot, "Sharding required, restarting all shards");
-        stop_shards();
+        stop_shards(true);
 
+        if (stop_requested_.load(std::memory_order_acquire)) {
+            shards_restarting_.store(false);
+            return;
+        }
+
+        state_.sharding_required_cb.reset();
         state_.sharding_required.reset();
         state_.sharding_required.emplace();
-        state_.sharding_required_cb.reset();
 
         shards_stop_requested.store(false);
         start_shards();
     }
 }
 
+void bot::cancel_start_shards() {
+    std::shared_ptr<boost::asio::cancellation_signal> sig;
+    {
+        const std::scoped_lock lock{start_shards_cancel_mtx_};
+        sig = std::move(start_shards_cancel_);
+    }
+    if (sig) {
+        boost::asio::post(start_shards_strand_, [sig = std::move(sig)] {
+            sig->emit(boost::asio::cancellation_type::terminal);
+        });
+    }
+}
+
 void bot::start_shards() {
+    if (stop_requested_.load(std::memory_order_acquire)) return;
+
     DISCUSY_LOG(log::level::info, log::category::bot, "Starting shards");
 
     shards_stop_requested.store(false);
 
-    io_ctx.co_launch_detached([this] -> coro::awaitable<void> {
+    auto cancel_sig = std::make_shared<boost::asio::cancellation_signal>();
+    {
+        const std::scoped_lock lock{start_shards_cancel_mtx_};
+        start_shards_cancel_ = cancel_sig;
+    }
+
+    boost::asio::co_spawn(
+        start_shards_strand_,
+        [this, cancel_sig] -> coro::awaitable<void> {
+        if (stop_requested_.load(std::memory_order_acquire)) co_return;
+
         auto [ec, resp] = co_await api.get_gateway_bot(token::as_tuple(token::deferred));
+
+        if (stop_requested_.load(std::memory_order_acquire)) co_return;
 
         if (ec || !resp) {
             DISCUSY_LOG(log::level::error, log::category::bot, "Failed to get bot params: {}", resp.error());
@@ -434,8 +576,9 @@ void bot::start_shards() {
             DISCUSY_LOG(log::level::warn, log::category::bot, "Not enough remaining session starts. Waiting {}ms before launching.",
                 bot_info.session_start_limit.reset_after);
 
-            ctx::io_context::executor_timer_t timer{io_ctx.executor_, std::chrono::milliseconds{bot_info.session_start_limit.reset_after}};
-            co_await timer.async_wait();
+            ctx::io_context::strand_timer_t timer{start_shards_strand_, std::chrono::milliseconds{bot_info.session_start_limit.reset_after}};
+            auto [timer_ec] = co_await timer.async_wait(token::as_tuple(token::deferred));
+            if (timer_ec || stop_requested_.load(std::memory_order_acquire)) co_return;
             start_shards();
             co_return;
         }
@@ -447,6 +590,7 @@ void bot::start_shards() {
         DISCUSY_LOG(log::level::debug, log::category::bot, "Shard start concurrency: {}", max_concurrency);
 
         state_.sharding_required_cb.emplace(state_.sharding_required->get_token(), [this] {
+            if (stop_requested_.load(std::memory_order_acquire)) return;
             DISCUSY_LOG(log::level::warn, log::category::bot, "Sharding required callback");
             io_ctx.post([this] {
                 sharding_required();
@@ -462,12 +606,15 @@ void bot::start_shards() {
         const auto total_shards = bot_info.shards;
         {
         const std::scoped_lock lock{shards_mutex};
+        if (stop_requested_.load(std::memory_order_acquire)) co_return;
         total_shards_.store(total_shards);
         shards_.reserve(total_shards);
         }
 
         state_.shards_ready_counter.emplace(total_shards, [this] {
+            if (stop_requested_.load(std::memory_order_acquire)) return;
             io_ctx.post([this] {
+                if (stop_requested_.load(std::memory_order_acquire)) return;
                 std::vector<
                 #if defined(__cpp_lib_move_only_function) && __cpp_lib_move_only_function >= 202110L
                     std::move_only_function<void()>
@@ -481,6 +628,7 @@ void bot::start_shards() {
                 pending_shard_operations_queue_.clear();
                 }
                 for (auto& task : to_execute) {
+                    if (stop_requested_.load(std::memory_order_acquire)) return;
                     std::invoke(std::move(task));
                 }
                 auto me = get_me();
@@ -492,7 +640,7 @@ void bot::start_shards() {
         });
 
         for (decltype(bot_info.shards) i = 0; i < total_shards; i += max_concurrency) {
-            if (shards_stop_requested.load()) break;
+            if (shards_stop_requested.load() || stop_requested_.load(std::memory_order_acquire)) break;
 
             const bool is_last_iteration = (i + max_concurrency >= total_shards);
 
@@ -500,7 +648,7 @@ void bot::start_shards() {
             const std::scoped_lock lock{shards_mutex};
             const auto upto = i + max_concurrency;
             for (decltype(bot_info.shards) j = i; (j < upto) && (j < total_shards); ++j) {
-                if (shards_stop_requested.load()) break;
+                if (shards_stop_requested.load() || stop_requested_.load(std::memory_order_acquire)) break;
 
                 DISCUSY_LOG(log::level::info, log::category::bot, "Starting shard: {}", j);
 
@@ -508,43 +656,54 @@ void bot::start_shards() {
                 s->start();
                 shards_.emplace_back(std::move(s));
 
-                if (is_last_iteration && !shards_stop_requested.load()) {
+                if (is_last_iteration && !shards_stop_requested.load() && !stop_requested_.load(std::memory_order_acquire)) {
                     shards_restarting_.store(false);
                     shards_stop_requested.store(false);
                 }
             }
             }
 
-            if (shards_stop_requested.load()) break;
+            if (shards_stop_requested.load() || stop_requested_.load(std::memory_order_acquire)) break;
 
             if (!is_last_iteration) {
-                ctx::io_context::executor_timer_t timer{io_ctx.executor_, std::chrono::seconds{5}};
-                co_await timer.async_wait();
+                ctx::io_context::strand_timer_t timer{start_shards_strand_, std::chrono::seconds{5}};
+                auto [timer_ec] = co_await timer.async_wait(token::as_tuple(token::deferred));
+                if (timer_ec || stop_requested_.load(std::memory_order_acquire)) break;
             }
         }
         co_return;
-    });
+        },
+        boost::asio::bind_cancellation_slot(cancel_sig->slot(), ctx::detached_log_t{})
+    );
 }
 
 void bot::setup_clients(const bool wait) {
-    worker_threads.clear();
-
     if (io_ctx->stopped()) {
         io_ctx->restart();
     }
 
-    work_guard.emplace(boost::asio::make_work_guard(io_ctx.io_ctx_));
-
     const auto threads = cfg_.threads - 1;
 
+    const std::scoped_lock lock{lifecycle_mtx_};
+    if (stop_requested_.load(std::memory_order_acquire)) {
+        return;
+    }
+
+    work_guard.emplace(boost::asio::make_work_guard(io_ctx.io_ctx_));
     worker_threads.reserve(wait ? threads : cfg_.threads);
 
     for (std::remove_cvref_t<decltype(threads)> i = 0; i < threads; ++i) {
-        worker_threads.emplace_back(&bot::worker, this);
+        ++active_workers_;
+        try {
+            worker_threads.emplace_back(&bot::worker, this);
+        } catch (...) {
+            --active_workers_;
+            throw;
+        }
     }
 }
 
-void bot::stop_shards() {
+void bot::stop_shards(const bool evacuate_payloads) {
     DISCUSY_LOG(log::level::info, log::category::bot, "Stopping shards");
     shards_stop_requested.store(true);
     {
@@ -559,17 +718,19 @@ void bot::stop_shards() {
         }
 
         const auto strand = shard_ptr->strand_;
-        boost::asio::post(strand, [this, shard_ptr = std::move(shard_ptr)] mutable {
-            auto payloads = shard_ptr->extract_pending_payloads();
+        boost::asio::post(strand, [this, shard_ptr = std::move(shard_ptr), evacuate_payloads] mutable {
+            if (evacuate_payloads && !this->stop_requested_.load(std::memory_order_acquire)) {
+                auto payloads = shard_ptr->extract_pending_payloads();
 
-            if (!payloads.empty()) {
-                const std::scoped_lock q_lock{this->pending_shard_operations_mtx_};
-                for (auto& payload : payloads) {
-                    this->pending_shard_operations_queue_.emplace_back(
-                        [this, p = std::move(payload)] mutable {
-                            this->route_evacuated_payload(std::move(p));
-                        }
-                    );
+                if (!payloads.empty()) {
+                    const std::scoped_lock q_lock{this->pending_shard_operations_mtx_};
+                    for (auto& payload : payloads) {
+                        this->pending_shard_operations_queue_.emplace_back(
+                            [this, p = std::move(payload)] mutable {
+                                this->route_evacuated_payload(std::move(p));
+                            }
+                        );
+                    }
                 }
             }
             shard_ptr->shutdown();
@@ -578,16 +739,83 @@ void bot::stop_shards() {
     }
     shards_.clear();
     }
+
+    if (!evacuate_payloads) {
+        const std::scoped_lock q_lock{pending_shard_operations_mtx_};
+        pending_shard_operations_queue_.clear();
+    }
 }
 
-void bot::stop_workers() {
-    DISCUSY_LOG(log::level::debug, log::category::bot, "Stopping workers");
-    if (work_guard) {
-        work_guard->reset();
-        work_guard.reset();
+void bot::initiate_shutdown() {
+    DISCUSY_LOG(log::level::info, log::category::bot, "Stopping bot");
+
+    cancel_start_shards();
+    timers.clear();
+
+    #ifdef DISCUSY_VOICE
+    voice.disconnect_all();
+    #endif
+
+    if (!http_only_) {
+        stop_shards(false);
     }
 
-    io_ctx->stop(); // stops all the timers
+    client.stop();
+
+    state_.gateway_callbacks.abort_all_waiters();
+    state_.shards_ready.abort_waiters();
+    state_.shard_session_invalidated.abort_waiters();
+
+    {
+        const std::scoped_lock lock{lifecycle_mtx_};
+        if (work_guard) {
+            work_guard->reset();
+            work_guard.reset();
+        }
+    }
+}
+
+void bot::wait_for_workers_and_join(const std::optional<std::chrono::milliseconds> drain_timeout) {
+    {
+        std::unique_lock lock{lifecycle_mtx_};
+        if (drain_timeout) {
+            if (!lifecycle_cv_.wait_for(lock, *drain_timeout, [this] { return active_workers_ == 0; })) {
+                DISCUSY_LOG(log::level::warn, log::category::bot,
+                    "Graceful drain timed out after {}ms; forcing io_context stop", drain_timeout->count());
+                io_ctx->stop();
+                lifecycle_cv_.wait(lock, [this] { return active_workers_ == 0; });
+            }
+        } else {
+            lifecycle_cv_.wait(lock, [this] { return active_workers_ == 0; });
+        }
+
+        if (lifecycle_ == lifecycle_state::stopping || stop_requested_.load(std::memory_order_acquire)) {
+            lifecycle_ = lifecycle_state::stopped;
+        }
+    }
+
+    // Serialize OS thread joins so concurrent stop() / ~bot() callers cannot return
+    // while another thread is still joining worker_threads.
+    {
+        const std::scoped_lock join_lock{join_mtx_};
+        std::vector<std::jthread> threads_to_join;
+        {
+            const std::scoped_lock lock{lifecycle_mtx_};
+            threads_to_join = std::move(worker_threads);
+            worker_threads.clear();
+        }
+        threads_to_join.clear();
+    }
+
+    {
+        const std::scoped_lock q_lock{pending_shard_operations_mtx_};
+        pending_shard_operations_queue_.clear();
+    }
+}
+
+bool bot::is_worker_thread_locked() const noexcept {
+    const auto tid = std::this_thread::get_id();
+    return std::ranges::find(active_worker_ids_, tid) != active_worker_ids_.end();
 }
 
 void bot::route_evacuated_payload(std::string&& payload) {

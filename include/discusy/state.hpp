@@ -38,13 +38,19 @@ struct gateway_callbacks {
         return bot_ptr_.load(std::memory_order_acquire);
     }
 
+    void abort_all_waiters() noexcept {
+#define DISCUSY_X(UPPER, LOWER) on_##LOWER.abort_waiters();
+        DISCORD_GATEWAY_EVENTS
+#undef DISCUSY_X
+    }
+
 #define DISCUSY_X(UPPER, LOWER) Callback<discusy::recieve_event::LOWER> on_##LOWER{io_ctx_};
     DISCORD_GATEWAY_EVENTS
 #undef DISCUSY_X
 };
 
 struct state {
-    boost::asio::ssl::context ssl_ctx{boost::asio::ssl::context::tls_client};
+    boost::asio::ssl::context& ssl_ctx;
 
     discusy::bot* bot_ptr{nullptr};
     discusy::http_client client;

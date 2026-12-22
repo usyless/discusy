@@ -340,6 +340,10 @@ public:
                core_->has_any_waiters();
     }
 
+    void abort_waiters() noexcept {
+        if (core_) core_->abort_all_when_waiters();
+    }
+
     // Dispatches a raw gateway payload using the parser lazily registered by
     // listen*() or when(). Events with no registered listener never instantiate
     // their Glaze parser and short-circuit here at zero cost.
@@ -948,6 +952,7 @@ public:
     using detail::callback_base::reserve_id;
     using detail::callback_base::unregister;
     using detail::callback_base::has_listeners;
+    using detail::callback_base::abort_waiters;
     using detail::callback_base::fire_registered_payload;
 
     template <typename F>

@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <mutex>
 #include <filesystem>
@@ -515,9 +517,22 @@ public:
 
     bool set_presence(send_event::update_presence presence);
 
-    // you probably shouldnt call this yourself
-    // can lead to undefined consequences if your timing is bad enough
-    void stop();
+    /**
+     * Stops the bot permanently (one-shot; subsequent calls to run() throw std::logic_error).
+     * Triggers graceful teardown of shards, timers, HTTP requests, voice connections, and callback waiters,
+     * then drains io_ctx up to drain_timeout before falling back to a hard io_ctx->stop().
+     * Safe to call from any thread, including worker threads (returns immediately without joining when called from a worker).
+     */
+    void stop(std::chrono::milliseconds drain_timeout = std::chrono::seconds{5});
+
+    /**
+     * Blocks until all worker threads have exited and been joined.
+     * Throws std::logic_error if called from one of the bot's own worker threads.
+     */
+    void wait();
+
+    [[nodiscard]] bool is_running() const noexcept;
+    [[nodiscard]] bool is_stopped() const noexcept;
 
     ~bot();
 
@@ -670,9 +685,12 @@ private:
     void worker();
     void sharding_required();
     void start_shards();
+    void cancel_start_shards();
     void setup_clients(bool wait);
-    void stop_shards();
-    void stop_workers();
+    void stop_shards(bool evacuate_payloads = true);
+    void initiate_shutdown();
+    void wait_for_workers_and_join(std::optional<std::chrono::milliseconds> drain_timeout);
+    [[nodiscard]] bool is_worker_thread_locked() const noexcept;
     void route_evacuated_payload(std::string&& payload);
 
     config cfg_;
@@ -683,6 +701,10 @@ private:
     #else
     DISCUSY_NO_UNIQUE_ADDRESS log::Logger json_logger{};
     #endif
+
+    // Declared before io_ctx so SSL_CTX strictly outlives any ssl::stream
+    // that may still be destroyed during ~io_context() after a forced stop.
+    boost::asio::ssl::context ssl_ctx_{boost::asio::ssl::context::tls_client};
 public:
     ctx::io_context io_ctx;
 private:
@@ -706,6 +728,25 @@ public:
     voice_client voice;
     #endif
 private:
+
+    enum class lifecycle_state : std::uint8_t {
+        idle,
+        running,
+        stopping,
+        stopped,
+    };
+
+    mutable std::mutex lifecycle_mtx_;
+    std::mutex join_mtx_;
+    std::condition_variable lifecycle_cv_;
+    lifecycle_state lifecycle_{lifecycle_state::idle};
+    std::size_t active_workers_{0};
+    std::vector<std::thread::id> active_worker_ids_;
+    std::atomic_bool stop_requested_{false};
+
+    std::mutex start_shards_cancel_mtx_;
+    ctx::io_context::strand_t start_shards_strand_{io_ctx.make_strand()};
+    std::shared_ptr<boost::asio::cancellation_signal> start_shards_cancel_;
 
     std::timed_mutex shards_mutex;
     std::atomic_bool shards_stop_requested{false};

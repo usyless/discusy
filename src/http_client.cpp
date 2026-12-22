@@ -283,6 +283,7 @@ struct http_client_callback::request_state {
 
     completion_base* completion_{nullptr};
     http_client_callback* self;
+    std::weak_ptr<active_requests_map> active_requests_;
     http::method current_method;
     bool is_api{false};
     std::string url;
@@ -335,6 +336,7 @@ struct http_client_callback::request_state {
     )
         : completion_{comp},
           self{s},
+          active_requests_{s->active_requests_},
           current_method{m},
           is_api{api},
           url{std::move(u)},
@@ -351,7 +353,14 @@ struct http_client_callback::request_state {
           resolver{strand_},
           timer{strand_} {}
 
+    void untrack() noexcept {
+        if (const auto m = active_requests_.lock()) {
+            m->erase(this);
+        }
+    }
+
     ~request_state() noexcept {
+        untrack();
         if (completion_ != nullptr) {
             completion_->destroy();
             completion_ = nullptr;
@@ -390,6 +399,8 @@ struct http_client_callback::request_state {
 
     void finish(std::shared_ptr<request_state> self_ptr, const boost::system::error_code ec, http::response res = {}) {
         if (completed.exchange(true, std::memory_order_acq_rel)) return;
+
+        untrack();
 
         // Ensure stream is closed/destroyed on its own strand before completing on handler's executor.
         close_stream_immediately();
@@ -1091,17 +1102,61 @@ void http_client_callback::start_request_state(
         throw;
     }
 
+    request_state* raw = state.get();
+    if (self->active_requests_) {
+        self->active_requests_->emplace(raw, state);
+    }
+
+    if (self->stopped_.load(std::memory_order_acquire)) {
+        raw->operation_cancelled(std::move(state));
+        return;
+    }
+
     if (slot.is_connected()) {
         slot.assign([weak_state = std::weak_ptr<request_state>{state}](const boost::asio::cancellation_type type) {
             if (std::shared_ptr<request_state> st = weak_state.lock()) {
-                auto* raw = st.get();
-                raw->handle_cancel(std::move(st), type);
+                auto* st_raw = st.get();
+                st_raw->handle_cancel(std::move(st), type);
             }
         });
     }
 
-    request_state* raw = state.get();
     raw->init(std::move(state));
+}
+
+http_client_callback::~http_client_callback() noexcept {
+    cancel_active_requests();
+}
+
+void http_client_callback::cancel_active_requests() noexcept {
+    if (!active_requests_) return;
+
+    try {
+        std::vector<std::shared_ptr<request_state>> to_cancel;
+        active_requests_->erase_if([&](auto& item) {
+            if (auto st = item.second.lock()) {
+                to_cancel.emplace_back(std::move(st));
+            }
+            return true;
+        });
+
+        for (auto& st : to_cancel) {
+            auto* raw = st.get();
+            raw->handle_cancel(std::move(st), boost::asio::cancellation_type::terminal);
+        }
+    } catch (...) { // NOLINT(bugprone-empty-catch)
+    }
+}
+
+void http_client_callback::start() {
+    stopped_.store(false, std::memory_order_release);
+    http_client_base::start();
+}
+
+void http_client_callback::stop() {
+    stopped_.store(true, std::memory_order_release);
+    cancel_active_requests();
+    http_client_base::stop();
 }
 
 } // namespace discusy

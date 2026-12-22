@@ -335,6 +335,12 @@ private:
     };
 
     struct request_state;
+    using active_requests_map = boost::unordered::concurrent_flat_map<request_state*, std::weak_ptr<request_state>>;
+
+    std::shared_ptr<active_requests_map> active_requests_{std::make_shared<active_requests_map>()};
+    std::atomic<bool> stopped_{false};
+
+    void cancel_active_requests() noexcept;
 
     static void start_request_state(
         completion_base* comp,
@@ -393,6 +399,11 @@ private:
 
 public:
     using http_client_base::http_client_base;
+
+    ~http_client_callback() noexcept;
+
+    void start();
+    void stop();
 
     template <discusy::asio::ctf<http::response> CompletionToken = ctx::io_context::dct_t>
     auto request(const http::method m, std::string url, std::string body = {}, headers headers = {}, http::options opts = http::options(), CompletionToken&& token = ctx::io_context::dct_t()) {

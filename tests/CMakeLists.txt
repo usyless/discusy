@@ -24,6 +24,7 @@ set(TEST_SOURCES
     unit/test_etf.cpp
     unit/test_component_parsing.cpp
     unit/test_voice_receive.cpp
+    unit/test_bot_lifecycle.cpp
 )
 
 add_executable(discusy_unit_tests ${TEST_SOURCES})

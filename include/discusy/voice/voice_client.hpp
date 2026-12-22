@@ -54,11 +54,18 @@ private:
 
     struct connection_escalation_cb { 
         client* c;
+        std::weak_ptr<std::atomic<bool>> alive;
         snowflake guild_id;
         std::shared_ptr<std::weak_ptr<connection>> target;
         
         void operator()(escalation_action ec) const {
-            boost::asio::post(c->bot_.io_ctx.executor_, [c = c, ec, guild_id = guild_id, target = target] {
+            const auto guard = alive.lock();
+            if (!guard || !guard->load(std::memory_order_acquire)) return;
+
+            boost::asio::post(c->bot_.io_ctx.executor_, [c = c, alive = alive, ec, guild_id = guild_id, target = target] {
+                const auto inner_guard = alive.lock();
+                if (!inner_guard || !inner_guard->load(std::memory_order_acquire)) return;
+
                 const auto expected = target ? target->lock() : connection_ref{};
                 if (ec == escalation_action::fatal) {
                     DISCUSY_LOG(log::level::error, log::category::voice, "Fatal escalation for guild: {}", guild_id.value);
@@ -570,7 +577,7 @@ private:
                     voice_state_update_event.session_id,
                     voice_server_update_event.token,
                     self->make_endpoint(*voice_server_update_event.endpoint), 
-                    connection_escalation_cb{self, guild_id, escalation_target}
+                    connection_escalation_cb{self, self->alive_, guild_id, escalation_target}
                 );
             } 
             catch (const boost::system::system_error& e) {
@@ -763,12 +770,24 @@ public:
         return conn;
     }
 
-    ~client() noexcept {
+    void disconnect_all() noexcept {
         try {
-            if (on_voice_state_update_ != 0UZ) bot_.gateway_callbacks.on_voice_state_update.unregister(on_voice_state_update_);
-            if (on_voice_server_update_ != 0UZ) bot_.gateway_callbacks.on_voice_server_update.unregister(on_voice_server_update_);
-            if (on_channel_update_ != 0UZ) bot_.gateway_callbacks.on_channel_update.unregister(on_channel_update_);
-            if (on_shard_session_invalidated_ != 0UZ) bot_.state_.shard_session_invalidated.unregister(on_shard_session_invalidated_);
+            if (alive_) alive_->store(false, std::memory_order_release);
+
+            if (const auto id = std::exchange(on_voice_state_update_, 0UZ); id != 0UZ) {
+                bot_.gateway_callbacks.on_voice_state_update.unregister(id);
+            }
+            if (const auto id = std::exchange(on_voice_server_update_, 0UZ); id != 0UZ) {
+                bot_.gateway_callbacks.on_voice_server_update.unregister(id);
+            }
+            if (const auto id = std::exchange(on_channel_update_, 0UZ); id != 0UZ) {
+                bot_.gateway_callbacks.on_channel_update.unregister(id);
+            }
+            if (const auto id = std::exchange(on_shard_session_invalidated_, 0UZ); id != 0UZ) {
+                bot_.state_.shard_session_invalidated.unregister(id);
+            }
+
+            on_connection_created.abort_waiters();
 
             std::vector<connection_ref> dying;
             dying.reserve(connections_.size());
@@ -789,9 +808,13 @@ public:
                 }
             }
         } catch (...) {
-            // destructors must not throw
+            // destructors and shutdown paths must not throw
             on_voice_state_update_ = 0UZ;
         }
+    }
+
+    ~client() noexcept {
+        disconnect_all();
     }
 
     friend botT;
@@ -802,6 +825,7 @@ private:
         register_persistent_listeners();
     }
 
+    std::shared_ptr<std::atomic<bool>> alive_{std::make_shared<std::atomic<bool>>(true)};
     std::once_flag listeners_flag_{};
     callback_id on_voice_state_update_{0};
     callback_id on_voice_server_update_{0};
