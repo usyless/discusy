@@ -55,6 +55,7 @@ However there are some basic concepts to know:
     - You can attach callbacks to these, either synchronous or `discusy::coro::awaitable<T>` handlers, and they always must take a single argument of type `const T&`, where the `T` depends upon the handler itself, if you inspect its definition it will be visible
     - For the `gateway_events` object, the respective objects all hold the same name without the `on_` prefix and are within the `discusy::recieve_events` namespace
     - These callback objects also take an optional executor argument before or after the callback, if you wish to dispatch to your own `Asio` compatible executor, or your own strand for serialised execution
+        - For single time events you can use `.once` instead of fetching the id then unregistering
 - The voice client is under `discusy::bot::voice` and has a few methods to join, disconnect and get voice calls
     - When joining a voice channel, a callback can be passed in the options to assign handlers to the `on_...` callbacks of the connection to prevent race conditions with assigning handlers to events that may have already fired once you recieve the object
     - Connecting to a voice channel gives you a shared pointer to a connection, on which you can send audio asynchronously and synchronously, pause/play, and handle events.
