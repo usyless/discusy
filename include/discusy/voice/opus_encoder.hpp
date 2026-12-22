@@ -18,19 +18,19 @@
 
 namespace discusy::voice {
 
-enum class opus_application : int {
+enum class opus_application : std::uint16_t {
     voip = OPUS_APPLICATION_VOIP,
     audio = OPUS_APPLICATION_AUDIO,
     restricted_lowdelay = OPUS_APPLICATION_RESTRICTED_LOWDELAY,
 };
 
-enum class opus_signal : int {
+enum class opus_signal : std::int16_t {
     automatic = OPUS_AUTO,
     voice = OPUS_SIGNAL_VOICE,
     music = OPUS_SIGNAL_MUSIC,
 };
 
-enum class opus_force_channels : int {
+enum class opus_force_channels : std::int16_t {
     automatic = OPUS_AUTO,
     mono = 1,
     stereo = 2,
