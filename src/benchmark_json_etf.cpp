@@ -20,6 +20,10 @@ inline void stabilize_environment() {
 inline void stabilize_environment() {}
 #endif
 
+#ifndef DISCUSY_USE_ETF
+#define DISCUSY_USE_ETF
+#endif
+
 #include <discusy/gateway_events.hpp>
 #include <discusy/etf.hpp>
 #include <discusy/json.hpp>
