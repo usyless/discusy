@@ -44,7 +44,7 @@ auto invoke_sync_on_executor(
                         } catch (...) {
                             eptr = std::current_exception();
                         }
-                        boost::asio::post(
+                        boost::asio::dispatch(
                             handler_ex,
                             boost::asio::bind_allocator(
                                 alloc,
