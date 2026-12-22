@@ -584,3 +584,296 @@ TEST_CASE("CounterCallback: Saturates without wrap-around and supports self-dest
     CHECK(self_ptr == nullptr);
 }
 
+TEST_CASE("Callback: once() sync fires exactly once with zero copy on default executor", "[callback]") {
+    struct CopyCounter {
+        std::shared_ptr<std::atomic<int>> copies;
+        int value{0};
+
+        CopyCounter() = default;
+        CopyCounter(std::shared_ptr<std::atomic<int>> c, int v) : copies{std::move(c)}, value{v} {}
+        CopyCounter(const CopyCounter& other) : copies{other.copies}, value{other.value} {
+            if (copies) copies->fetch_add(1, std::memory_order_relaxed);
+        }
+        CopyCounter(CopyCounter&&) noexcept = default;
+        CopyCounter& operator=(const CopyCounter&) = default;
+        CopyCounter& operator=(CopyCounter&&) noexcept = default;
+    };
+
+    discusy::ctx::io_context ctx{1};
+    discusy::Callback<CopyCounter> cb{ctx};
+
+    auto copies = std::make_shared<std::atomic<int>>(0);
+    int call_count = 0;
+    int received = 0;
+
+    const auto id = cb.once([&](const CopyCounter& c) {
+        ++call_count;
+        received = c.value;
+    });
+    CHECK(id != 0);
+    CHECK(cb.has_listeners());
+
+    cb.fire(CopyCounter{copies, 42});
+    cb.fire(CopyCounter{copies, 99});
+    ctx->run();
+
+    CHECK(call_count == 1);
+    CHECK(received == 42);
+    CHECK(copies->load() == 0);
+    CHECK(!cb.has_listeners());
+}
+
+TEST_CASE("Callback: once() async coroutine fires exactly once", "[callback]") {
+    discusy::ctx::io_context ctx{1};
+    discusy::Callback<int> cb{ctx};
+
+    std::atomic<int> call_count{0};
+    int received = 0;
+
+    cb.once([&](const int& v) -> discusy::coro::awaitable<void> {
+        co_await boost::asio::post(ctx.executor_, boost::asio::deferred);
+        call_count.fetch_add(1, std::memory_order_relaxed);
+        received = v;
+        co_return;
+    });
+
+    cb.fire(123);
+    cb.fire(456);
+    ctx->run();
+
+    CHECK(call_count.load() == 1);
+    CHECK(received == 123);
+    CHECK(!cb.has_listeners());
+}
+
+TEST_CASE("Callback: once() with strand executor", "[callback]") {
+    discusy::ctx::io_context ctx{2};
+    discusy::Callback<int> cb{ctx};
+    auto strand = ctx.make_strand();
+
+    bool sync_on_strand = false;
+    bool async_on_strand = false;
+    int sync_count = 0;
+    int async_count = 0;
+
+    cb.once(strand, [&](const int& v) {
+        CHECK(v == 7);
+        sync_on_strand = strand.running_in_this_thread();
+        ++sync_count;
+    });
+
+    cb.once([&](const int& v) -> discusy::coro::awaitable<void> {
+        CHECK(v == 7);
+        CHECK(strand.running_in_this_thread());
+        co_await boost::asio::post(strand, boost::asio::deferred);
+        async_on_strand = strand.running_in_this_thread();
+        ++async_count;
+        co_return;
+    }, strand);
+
+    cb.fire(7);
+    cb.fire(8);
+    ctx->run();
+
+    CHECK(sync_count == 1);
+    CHECK(async_count == 1);
+    CHECK(sync_on_strand);
+    CHECK(async_on_strand);
+}
+
+TEST_CASE("Callback: once() unregister before fire cancels invocation", "[callback]") {
+    discusy::ctx::io_context ctx{1};
+    discusy::Callback<int> cb{ctx};
+
+    int call_count = 0;
+    const auto id = cb.once([&](const int&) {
+        ++call_count;
+    });
+
+    CHECK(cb.has_listeners());
+    CHECK(cb.unregister(id));
+    CHECK(!cb.unregister(id));
+    CHECK(!cb.has_listeners());
+
+    cb.fire(1);
+    ctx->run();
+
+    CHECK(call_count == 0);
+}
+
+TEST_CASE("Callback: once() multi-threaded concurrent fire executes exactly once", "[callback]") {
+    discusy::ctx::io_context ctx{4};
+    discusy::Callback<int> cb{ctx};
+
+    std::atomic<int> call_count{0};
+    cb.once([&](const int&) {
+        call_count.fetch_add(1, std::memory_order_relaxed);
+    });
+
+    std::vector<std::thread> firers;
+    firers.reserve(4);
+    for (int t = 0; t < 4; ++t) {
+        firers.emplace_back([&, t] {
+            for (int i = 0; i < 25; ++i) {
+                cb.fire((t * 100) + i);
+            }
+        });
+    }
+    for (auto& t : firers) t.join();
+
+    ctx->run();
+    CHECK(call_count.load() == 1);
+}
+
+TEST_CASE("Callback: unconditional when() without predicate", "[callback]") {
+    SECTION("Basic match and completion") {
+        discusy::ctx::io_context ctx{1};
+        discusy::Callback<int> cb{ctx};
+
+        int invocations = 0;
+        int received = 0;
+        cb.when([&](boost::system::error_code ec, int val) {
+            CHECK(!ec);
+            ++invocations;
+            received = val;
+        });
+
+        cb.fire(42);
+        cb.fire(99);
+        ctx->run();
+
+        CHECK(invocations == 1);
+        CHECK(received == 42);
+        CHECK(!cb.has_listeners());
+    }
+
+    SECTION("Coroutine awaitable support") {
+        discusy::ctx::io_context ctx{1};
+        discusy::Callback<int> cb{ctx};
+
+        int result = 0;
+        ctx.co_launch_detached([&] -> discusy::coro::awaitable<void> {
+            result = co_await cb.when(boost::asio::use_awaitable);
+        });
+
+        ctx.post([&] {
+            cb.fire(777);
+            cb.fire(888);
+        });
+
+        ctx->run();
+        CHECK(result == 777);
+    }
+
+    SECTION("Cancellation slot support") {
+        discusy::ctx::io_context ctx{1};
+        discusy::Callback<int> cb{ctx};
+
+        boost::asio::cancellation_signal sig;
+        bool cancelled = false;
+
+        cb.when(
+            boost::asio::bind_cancellation_slot(
+                sig.slot(),
+                [&](boost::system::error_code ec, int) {
+                    cancelled = (ec == boost::asio::error::operation_aborted);
+                }
+            )
+        );
+
+        sig.emit(boost::asio::cancellation_type::terminal);
+        ctx->run();
+        CHECK(cancelled);
+        CHECK(!cb.has_listeners());
+    }
+
+    SECTION("Aborted on Callback destruction") {
+        discusy::ctx::io_context ctx{1};
+        bool aborted = false;
+
+        {
+            discusy::Callback<int> cb{ctx};
+            cb.when([&](boost::system::error_code ec, int) {
+                aborted = (ec == boost::asio::error::operation_aborted);
+            });
+        }
+
+        ctx->run();
+        CHECK(aborted);
+    }
+
+    SECTION("Deferred unconditional when() initiated after destruction respects bound strand") {
+        discusy::ctx::io_context ctx{1};
+        auto strand = ctx.make_strand();
+
+        bool completed_on_strand = false;
+        boost::system::error_code captured_ec;
+
+        auto deferred_op = [&] {
+            discusy::Callback<int> cb{ctx};
+            return cb.when(boost::asio::deferred);
+        }();
+
+        std::move(deferred_op)(
+            boost::asio::bind_executor(strand, [&](boost::system::error_code ec, int) {
+                captured_ec = ec;
+                completed_on_strand = strand.running_in_this_thread();
+            })
+        );
+
+        ctx->run();
+        CHECK(captured_ec == boost::asio::error::operation_aborted);
+        CHECK(completed_on_strand);
+    }
+
+    SECTION("Destroying Callback inside unconditional when() handler does not deadlock") {
+        discusy::ctx::io_context ctx{1};
+        auto cb = std::make_unique<discusy::Callback<int>>(ctx);
+
+        bool first_matched = false;
+        bool second_aborted = false;
+
+        cb->when([&](boost::system::error_code ec, int v) {
+            CHECK(!ec);
+            CHECK(v == 1);
+            first_matched = true;
+            cb.reset();
+        });
+
+        cb->when(
+            [](int v) { return v == 2; },
+            [&](boost::system::error_code ec, int) {
+                second_aborted = (ec == boost::asio::error::operation_aborted);
+            }
+        );
+
+        cb->fire(1);
+        ctx->run();
+
+        CHECK(first_matched);
+        CHECK(second_aborted);
+    }
+
+    SECTION("Inline completion handler exception does not double-complete") {
+        discusy::ctx::io_context ctx{1};
+        discusy::Callback<int> cb{ctx};
+
+        int invocations = 0;
+        cb.when(
+            boost::asio::bind_executor(
+                PropagatingInlineExecutor{ctx.executor_},
+                [&](boost::system::error_code ec, int v) {
+                    ++invocations;
+                    CHECK(!ec);
+                    CHECK(v == 1);
+                    throw std::runtime_error("inline handler error");
+                }
+            )
+        );
+
+        cb.fire(1);
+        ctx->run();
+        CHECK(invocations == 1);
+    }
+}
+

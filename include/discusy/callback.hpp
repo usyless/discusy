@@ -78,6 +78,26 @@ struct callback_interface {
     virtual coro::awaitable<bool> invoke_async(const void*) { co_return true; }
 };
 
+template <typename F, typename T>
+concept callback_predicate =
+    std::invocable<std::decay_t<F>&, const T&> &&
+    std::same_as<std::invoke_result_t<std::decay_t<F>&, const T&>, bool>;
+
+struct once_interface : std::enable_shared_from_this<once_interface> {
+    callback_id id{0};
+    std::atomic<bool> completed{false};
+
+    explicit once_interface(const callback_id cb_id = 0) noexcept : id{cb_id} {}
+    virtual ~once_interface() noexcept = default;
+    once_interface(const once_interface&) = delete;
+    once_interface& operator=(const once_interface&) = delete;
+    once_interface(once_interface&&) = delete;
+    once_interface& operator=(once_interface&&) = delete;
+
+    virtual void trigger(const void* data, const boost::asio::any_io_executor& core_exec) noexcept = 0;
+    virtual void on_callback_destroyed(const ctx::io_context::executor_t& io_exec) noexcept = 0;
+};
+
 struct when_interface : std::enable_shared_from_this<when_interface> {
     static constexpr auto INVALID_IDX = std::numeric_limits<std::size_t>::max();
 
@@ -192,6 +212,11 @@ struct callback_core {
     std::mutex when_mtx;
     boost::container::small_vector<std::shared_ptr<when_interface>, 8> active_waiters;
 
+    std::mutex once_mtx;
+    boost::container::small_vector<std::shared_ptr<once_interface>, 8> once_waiters;
+    bool once_waiters_destroyed{false};
+    std::atomic<std::size_t> once_waiters_count{0};
+
     callback_core(const callback_core&) = delete;
     callback_core& operator=(const callback_core&) = delete;
     callback_core(callback_core&&) = delete;
@@ -213,9 +238,13 @@ struct callback_core {
 
     push_waiter_result push_when_waiter(std::shared_ptr<when_interface> node) noexcept;
 
+    push_waiter_result push_once_waiter(std::shared_ptr<once_interface> node) noexcept;
+
     // Must be called with when_mtx held. Returns any waiters that could not be
     // moved into active_waiters due to OOM so the caller can abort them outside locks.
     boost::container::small_vector<std::shared_ptr<when_interface>, 8> drain_incoming_when_waiters() noexcept;
+
+    void dispatch_once_waiters(const void* data);
 
     void dispatch_when_waiters(const void* data);
 
@@ -223,7 +252,16 @@ struct callback_core {
     // Zero-allocation and noexcept.
     void clear_completed_waiter(const std::shared_ptr<when_interface>& node) noexcept;
 
+    void clear_completed_once_waiter(const std::shared_ptr<once_interface>& node) noexcept;
+
+    bool unregister_once(callback_id id) noexcept;
+
     void abort_all_when_waiters() noexcept;
+
+    [[nodiscard]] bool has_any_waiters() const noexcept {
+        return when_waiters_count.load(std::memory_order_acquire) != 0 ||
+               once_waiters_count.load(std::memory_order_acquire) != 0;
+    }
 
     // Must be called with mtx held. Returns the replaced snapshot so the caller
     // destroys it outside mtx.
@@ -298,7 +336,7 @@ public:
     [[nodiscard]] bool has_listeners() const noexcept {
         if (!core_) return false;
         return core_->active_count.load(std::memory_order_acquire) != 0 ||
-               core_->when_waiters_count.load(std::memory_order_acquire) != 0;
+               core_->has_any_waiters();
     }
 
     // Dispatches a raw gateway payload using the parser lazily registered by
@@ -627,6 +665,275 @@ class Callback : private detail::callback_base {
         }
     };
 
+    template <typename Handler, typename Executor>
+    struct when_always_node final : detail::once_interface {
+        Handler handler;
+        boost::asio::executor_work_guard<Executor> work;
+        Executor ex;
+        std::atomic<bool> complete_entered{false};
+
+        when_always_node(auto&& h, auto&& e)
+            : detail::once_interface{0},
+              handler(std::forward<decltype(h)>(h)),
+              work(boost::asio::make_work_guard(e)),
+              ex(std::forward<decltype(e)>(e)) {}
+
+        static void complete(std::shared_ptr<detail::once_interface> self_ptr, boost::system::error_code ec, T data = T{}) {
+            auto* self = static_cast<when_always_node*>(self_ptr.get());
+            self->complete_entered.store(true, std::memory_order_release);
+            auto h = std::move(self->handler); // NOLINT(misc-const-correctness)
+            auto slot = boost::asio::get_associated_cancellation_slot(h);
+            if (slot.is_connected()) slot.clear();
+            self->work.reset();
+            self_ptr.reset();
+            std::move(h)(ec, std::move(data));
+        }
+
+        void trigger(const void* data_ptr, const boost::asio::any_io_executor&) noexcept override final {
+            if (this->completed.exchange(true, std::memory_order_acq_rel)) return;
+
+            const auto& data = *static_cast<const T*>(data_ptr);
+            const auto alloc = boost::asio::get_associated_allocator(
+                handler,
+                boost::asio::recycling_allocator<void>{}
+            );
+
+            std::optional<T> copied_data;
+            try {
+                copied_data.emplace(data);
+            } catch (...) {
+                DISCUSY_LOG(log::level::error, log::category::callbacks, "When data copy exception");
+                try {
+                    boost::asio::dispatch(ex,
+                        boost::asio::bind_allocator(alloc, [self = this->shared_from_this()] mutable {
+                            when_always_node::complete(std::move(self), boost::asio::error::make_error_code(boost::asio::error::no_memory));
+                        })
+                    );
+                } catch (...) { // NOLINT(bugprone-empty-catch)
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "When handler no_memory dispatch exception");
+                }
+                return;
+            }
+
+            try {
+                boost::asio::dispatch(ex,
+                    boost::asio::bind_allocator(alloc, [self = this->shared_from_this(), d = std::move(*copied_data)] mutable {
+                        when_always_node::complete(std::move(self), boost::system::error_code{}, std::move(d));
+                    })
+                );
+            } catch (...) {
+                if (!this->complete_entered.load(std::memory_order_acquire)) {
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "When handler dispatch exception");
+                    try {
+                        boost::asio::dispatch(ex,
+                            boost::asio::bind_allocator(alloc, [self = this->shared_from_this()] mutable {
+                                when_always_node::complete(std::move(self), boost::asio::error::make_error_code(boost::asio::error::no_memory));
+                            })
+                        );
+                    } catch (...) {} // NOLINT(bugprone-empty-catch)
+                } else {
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "When completion handler threw exception");
+                }
+            }
+        }
+
+        void on_callback_destroyed(const ctx::io_context::executor_t& io_exec) noexcept override final {
+            if (this->completed.exchange(true, std::memory_order_acq_rel)) return;
+
+            const auto alloc = boost::asio::get_associated_allocator(
+                handler,
+                boost::asio::recycling_allocator<void>{}
+            );
+
+            try {
+                boost::asio::post(io_exec,
+                    boost::asio::bind_allocator(alloc, [self = this->shared_from_this(), ex = this->ex, alloc] mutable {
+                        boost::asio::dispatch(ex,
+                            boost::asio::bind_allocator(alloc, [self = std::move(self)] mutable {
+                                when_always_node::complete(std::move(self), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
+                            })
+                        );
+                    })
+                );
+            } catch (...) { // NOLINT(bugprone-empty-catch)
+                DISCUSY_LOG(log::level::error, log::category::callbacks, "When on_callback_destroyed post exception");
+            }
+        }
+    };
+
+    struct initiate_when_always {
+        using executor_type = ctx::io_context::executor_t;
+
+        ctx::io_context::executor_t executor;
+
+        template <discusy::asio::chf<T> Handler>
+        void operator()(Handler&& handler, const std::weak_ptr<detail::callback_core>& weak_core) const {
+            using handler_t = std::decay_t<Handler>;
+
+            const auto alloc = boost::asio::get_associated_allocator(
+                handler,
+                boost::asio::recycling_allocator<void>{}
+            );
+
+            const auto ex = boost::asio::get_associated_executor(handler, executor);
+            using executor_type_h = std::decay_t<decltype(ex)>;
+
+            const auto core = weak_core.lock();
+            if (!core) {
+                const auto ex_imm = boost::asio::get_associated_immediate_executor(handler, executor);
+                boost::asio::dispatch(
+                    ex_imm,
+                    boost::asio::append(std::forward<decltype(handler)>(handler), boost::asio::error::make_error_code(boost::asio::error::operation_aborted), T{})
+                );
+                return;
+            }
+
+            ensure_gateway_parsers(*core);
+
+            using node_t = when_always_node<handler_t, executor_type_h>;
+
+            auto node = std::allocate_shared<node_t>(
+                alloc,
+                std::forward<Handler>(handler),
+                ex
+            );
+
+            auto slot = boost::asio::get_associated_cancellation_slot(node->handler);
+            if (slot.is_connected()) {
+                slot.assign([node_weak = std::weak_ptr<node_t>{node}, ex, alloc, weak_core](boost::asio::cancellation_type type) noexcept {
+                    if (type == boost::asio::cancellation_type::none) return;
+                    auto n = node_weak.lock();
+                    if (!n) return;
+
+                    if (n->completed.exchange(true, std::memory_order_acq_rel)) return;
+
+                    try {
+                        boost::asio::post(ex,
+                            boost::asio::bind_allocator(alloc, [n = std::move(n), weak_core] mutable {
+                                if (const auto c = weak_core.lock()) {
+                                    c->clear_completed_once_waiter(n);
+                                }
+                                node_t::complete(std::move(n), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
+                            })
+                        );
+                    } catch (...) { // NOLINT(bugprone-empty-catch)
+                        DISCUSY_LOG(log::level::error, log::category::callbacks, "When cancellation post exception");
+                    }
+                });
+            }
+
+            const auto push_res = core->push_once_waiter(node);
+            if (push_res == detail::push_waiter_result::destroyed || push_res == detail::push_waiter_result::no_memory) {
+                if (node->completed.exchange(true, std::memory_order_acq_rel)) return;
+
+                auto h = std::move(node->handler);
+                auto cancel_slot = boost::asio::get_associated_cancellation_slot(h);
+                if (cancel_slot.is_connected()) cancel_slot.clear();
+                const auto ex_imm = boost::asio::get_associated_immediate_executor(h, executor);
+                node->work.reset();
+                node.reset();
+
+                const auto ec = (push_res == detail::push_waiter_result::destroyed)
+                    ? boost::asio::error::make_error_code(boost::asio::error::operation_aborted)
+                    : boost::asio::error::make_error_code(boost::asio::error::no_memory);
+
+                boost::asio::dispatch(
+                    ex_imm,
+                    boost::asio::append(std::move(h), ec, T{})
+                );
+            }
+        }
+    };
+
+    template <typename F>
+    struct once_sync_node final : detail::once_interface {
+        F func;
+        boost::asio::any_io_executor ex;
+
+        template <typename FF>
+        once_sync_node(const callback_id cb_id, FF&& f, boost::asio::any_io_executor executor) noexcept(std::is_nothrow_constructible_v<F, FF&&>)
+            : detail::once_interface{cb_id}, func(std::forward<FF>(f)), ex{std::move(executor)} {}
+
+        void trigger(const void* data_ptr, const boost::asio::any_io_executor& core_exec) noexcept override final {
+            if (this->completed.exchange(true, std::memory_order_acq_rel)) return;
+
+            const auto& data = *static_cast<const T*>(data_ptr);
+            if (ex == core_exec) {
+                auto f = std::move(func);
+                try {
+                    std::invoke(f, data);
+                }
+                #ifdef DISCUSY_LOGGING
+                catch (const std::exception& e) {
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "Once callback handler exception: {}", e.what());
+                }
+                #endif
+                catch (...) { // NOLINT(bugprone-empty-catch)
+                    DISCUSY_LOG(log::level::error, log::category::callbacks, "Once callback handler unknown exception");
+                }
+                return;
+            }
+
+            try {
+                boost::asio::dispatch(
+                    ex,
+                    [f = std::move(func), d = T(data)] mutable {
+                        try {
+                            std::invoke(f, d);
+                        }
+                        #ifdef DISCUSY_LOGGING
+                        catch (const std::exception& e) {
+                            DISCUSY_LOG(log::level::error, log::category::callbacks, "Once callback handler exception: {}", e.what());
+                        }
+                        #endif
+                        catch (...) { // NOLINT(bugprone-empty-catch)
+                            DISCUSY_LOG(log::level::error, log::category::callbacks, "Once callback handler unknown exception");
+                        }
+                    }
+                );
+            } catch (...) { // NOLINT(bugprone-empty-catch)
+                DISCUSY_LOG(log::level::error, log::category::callbacks, "Once callback dispatch exception");
+            }
+        }
+
+        void on_callback_destroyed(const ctx::io_context::executor_t&) noexcept override final {
+            this->completed.store(true, std::memory_order_release);
+        }
+    };
+
+    template <typename F>
+    struct once_async_node final : detail::once_interface {
+        F func;
+        boost::asio::any_io_executor ex;
+
+        template <typename FF>
+        once_async_node(const callback_id cb_id, FF&& f, boost::asio::any_io_executor executor) noexcept(std::is_nothrow_constructible_v<F, FF&&>)
+            : detail::once_interface{cb_id}, func(std::forward<FF>(f)), ex{std::move(executor)} {}
+
+        void trigger(const void* data_ptr, const boost::asio::any_io_executor&) noexcept override final {
+            if (this->completed.exchange(true, std::memory_order_acq_rel)) return;
+
+            const auto& data = *static_cast<const T*>(data_ptr);
+            try {
+                ctx::io_context::co_launch_detached(
+                    [f = std::move(func), d = T(data)] mutable -> coro::awaitable<void> {
+                        auto local_f = std::move(f);
+                        auto local_d = std::move(d);
+                        co_await std::invoke(local_f, local_d);
+                        co_return;
+                    },
+                    ex
+                );
+            } catch (...) { // NOLINT(bugprone-empty-catch)
+                DISCUSY_LOG(log::level::error, log::category::callbacks, "Once async callback launch exception");
+            }
+        }
+
+        void on_callback_destroyed(const ctx::io_context::executor_t&) noexcept override final {
+            this->completed.store(true, std::memory_order_release);
+        }
+    };
+
 public:
     Callback(const Callback&) = delete;
     Callback& operator=(const Callback&) = delete;
@@ -767,6 +1074,71 @@ public:
         return listen(callback_priority::system, std::forward<F>(cb));
     }
 
+    template <typename F>
+    requires ( std::invocable<std::decay_t<F>&, const T&> )
+    callback_id once_with_id(const callback_id id, F&& cb, boost::asio::any_io_executor ex) {
+        if (id == 0 || !core_) return 0;
+
+        if constexpr (requires { static_cast<bool>(cb == nullptr); }) {
+            if (cb == nullptr) return 0;
+        }
+
+        if (!ex) {
+            ex = io_ctx_.executor_;
+        }
+
+        ensure_gateway_parsers(*core_);
+
+        std::shared_ptr<detail::once_interface> node;
+        using DecayedF = std::decay_t<F>;
+        using Result = std::invoke_result_t<DecayedF&, const T&>;
+        if constexpr (!coro::IsAwaitable<Result>) {
+            node = std::make_shared<once_sync_node<DecayedF>>(id, std::forward<F>(cb), std::move(ex));
+        } else {
+            node = std::make_shared<once_async_node<DecayedF>>(id, std::forward<F>(cb), std::move(ex));
+        }
+
+        const auto push_res = core_->push_once_waiter(std::move(node));
+        return push_res == detail::push_waiter_result::pushed ? id : 0;
+    }
+
+    template <typename F, typename Executor>
+    requires ( std::invocable<std::decay_t<F>&, const T&> && std::is_constructible_v<boost::asio::any_io_executor, std::decay_t<Executor>> && !std::is_same_v<std::decay_t<Executor>, boost::asio::any_io_executor> && !std::invocable<std::decay_t<Executor>&, const T&> )
+    callback_id once_with_id(const callback_id id, F&& cb, Executor&& ex) {
+        return once_with_id(id, std::forward<F>(cb), boost::asio::any_io_executor(std::forward<Executor>(ex)));
+    }
+
+    template <typename Executor, typename F>
+    requires ( std::invocable<std::decay_t<F>&, const T&> && std::is_constructible_v<boost::asio::any_io_executor, std::decay_t<Executor>> && !std::invocable<std::decay_t<Executor>&, const T&> )
+    callback_id once_with_id(const callback_id id, Executor&& ex, F&& cb) {
+        return once_with_id(id, std::forward<F>(cb), boost::asio::any_io_executor(std::forward<Executor>(ex)));
+    }
+
+    template <typename F>
+    requires ( std::invocable<std::decay_t<F>&, const T&> )
+    callback_id once_with_id(const callback_id id, F&& cb) {
+        auto ex = boost::asio::get_associated_executor(cb, io_ctx_.executor_);
+        return once_with_id(id, std::forward<F>(cb), std::move(ex));
+    }
+
+    template <typename Executor, typename F>
+    requires ( std::invocable<std::decay_t<F>&, const T&> && std::is_constructible_v<boost::asio::any_io_executor, std::decay_t<Executor>> && !std::invocable<std::decay_t<Executor>&, const T&> )
+    callback_id once(Executor&& ex, F&& cb) {
+        return once_with_id(reserve_id(), std::forward<Executor>(ex), std::forward<F>(cb));
+    }
+
+    template <typename F, typename Executor>
+    requires ( std::invocable<std::decay_t<F>&, const T&> && std::is_constructible_v<boost::asio::any_io_executor, std::decay_t<Executor>> && !std::invocable<std::decay_t<Executor>&, const T&> )
+    callback_id once(F&& cb, Executor&& ex) {
+        return once_with_id(reserve_id(), std::forward<F>(cb), std::forward<Executor>(ex));
+    }
+
+    template <typename F>
+    requires ( std::invocable<std::decay_t<F>&, const T&> )
+    callback_id once(F&& cb) {
+        return once_with_id(reserve_id(), std::forward<F>(cb));
+    }
+
     template <typename Executor, typename F>
     requires ( std::invocable<std::decay_t<F>&, const T&> && std::is_constructible_v<boost::asio::any_io_executor, std::decay_t<Executor>> && !std::invocable<std::decay_t<Executor>&, const T&> )
     callback_id operator()(Executor&& ex, F&& cb) {
@@ -788,11 +1160,11 @@ public:
     void fire(T&& data) {
         if (!core_) return;
         const auto active_c = core_->active_count.load(std::memory_order_acquire);
-        const auto waiters_c = core_->when_waiters_count.load(std::memory_order_acquire);
-        if (active_c == 0 && waiters_c == 0) return;
+        const auto has_waiters = core_->has_any_waiters();
+        if (active_c == 0 && !has_waiters) return;
 
         auto snap = active_c != 0 ? core_->get_snapshot() : nullptr;
-        if ((!snap || snap->empty()) && core_->when_waiters_count.load(std::memory_order_acquire) == 0) return;
+        if ((!snap || snap->empty()) && !core_->has_any_waiters()) return;
 
         attach_bot(data, bot_ptr_.load(std::memory_order_relaxed));
 
@@ -838,13 +1210,25 @@ public:
     // makes a copy of the data, unideal
     // if you want to use it with awaitable operators, pass in boost::asio::use_awaitable
     template <typename Predicate, discusy::asio::ctf<T> CompletionToken = ctx::io_context::dct_t>
-    requires ( std::invocable<std::decay_t<Predicate>&, const T&> && std::is_same_v<std::invoke_result_t<std::decay_t<Predicate>&, const T&>, bool> )
+    requires detail::callback_predicate<Predicate, T>
     auto when(Predicate&& pred, CompletionToken&& token = ctx::io_context::dct_t()) {
         return boost::asio::async_initiate<CompletionToken, void(boost::system::error_code, T)>(
             initiate_when{io_ctx_.executor_},
             token,
             std::weak_ptr<detail::callback_core>(core_),
             std::forward<Predicate>(pred)
+        );
+    }
+
+    // Unconditional one-shot waiter (always matches the next fired event).
+    // Uses the fast lock-free unconditional waiter path (no predicate, no match_mtx, O(1) drain).
+    template <discusy::asio::ctf<T> CompletionToken = ctx::io_context::dct_t>
+    requires (!detail::callback_predicate<CompletionToken, T>)
+    auto when(CompletionToken&& token = ctx::io_context::dct_t()) {
+        return boost::asio::async_initiate<CompletionToken, void(boost::system::error_code, T)>(
+            initiate_when_always{io_ctx_.executor_},
+            token,
+            std::weak_ptr<detail::callback_core>(core_)
         );
     }
 };

@@ -90,6 +90,97 @@ push_waiter_result callback_core::push_when_waiter(std::shared_ptr<when_interfac
     return push_waiter_result::pushed;
 }
 
+push_waiter_result callback_core::push_once_waiter(std::shared_ptr<once_interface> node) noexcept {
+    if (node->completed.load(std::memory_order_acquire)) {
+        return push_waiter_result::already_completed;
+    }
+
+    {
+        const std::scoped_lock lock{once_mtx};
+        if (once_waiters_destroyed) {
+            return push_waiter_result::destroyed;
+        }
+        if (node->completed.load(std::memory_order_acquire)) {
+            return push_waiter_result::already_completed;
+        }
+        try {
+            once_waiters.emplace_back(std::move(node));
+        } catch (...) {
+            return push_waiter_result::no_memory;
+        }
+        once_waiters_count.fetch_add(1, std::memory_order_release);
+    }
+    return push_waiter_result::pushed;
+}
+
+void callback_core::dispatch_once_waiters(const void* data) {
+    if (once_waiters_count.load(std::memory_order_acquire) == 0) {
+        return;
+    }
+
+    boost::container::small_vector<std::shared_ptr<once_interface>, 8> batch;
+    {
+        const std::scoped_lock lock{once_mtx};
+        if (once_waiters.empty()) return;
+        batch = std::move(once_waiters);
+        once_waiters.clear();
+        once_waiters_count.store(0, std::memory_order_release);
+    }
+
+    for (const auto& node : batch) {
+        if (!node->completed.load(std::memory_order_acquire)) {
+            node->trigger(data, any_exec);
+        }
+    }
+}
+
+void callback_core::clear_completed_once_waiter(const std::shared_ptr<once_interface>& node) noexcept {
+    if (once_waiters_count.load(std::memory_order_acquire) == 0) {
+        return;
+    }
+
+    std::shared_ptr<once_interface> removed;
+    const std::scoped_lock lock{once_mtx};
+    for (std::size_t i = 0; i < once_waiters.size(); ++i) {
+        if (once_waiters[i] == node) {
+            removed = std::move(once_waiters[i]);
+            const auto last_idx = once_waiters.size() - 1;
+            if (i != last_idx) {
+                once_waiters[i] = std::move(once_waiters.back());
+            }
+            once_waiters.pop_back();
+            once_waiters_count.fetch_sub(1, std::memory_order_release);
+            return;
+        }
+    }
+}
+
+bool callback_core::unregister_once(const callback_id id) noexcept {
+    if (id == 0 || once_waiters_count.load(std::memory_order_acquire) == 0) {
+        return false;
+    }
+
+    std::shared_ptr<once_interface> removed;
+    bool claimed = false;
+    {
+        const std::scoped_lock lock{once_mtx};
+        for (std::size_t i = 0; i < once_waiters.size(); ++i) {
+            if (once_waiters[i] && once_waiters[i]->id == id) {
+                claimed = !once_waiters[i]->completed.exchange(true, std::memory_order_acq_rel);
+                removed = std::move(once_waiters[i]);
+                const auto last_idx = once_waiters.size() - 1;
+                if (i != last_idx) {
+                    once_waiters[i] = std::move(once_waiters.back());
+                }
+                once_waiters.pop_back();
+                once_waiters_count.fetch_sub(1, std::memory_order_release);
+                break;
+            }
+        }
+    }
+    return claimed;
+}
+
 boost::container::small_vector<std::shared_ptr<when_interface>, 8> callback_core::drain_incoming_when_waiters() noexcept {
     boost::container::small_vector<std::shared_ptr<when_interface>, 8> incoming;
     {
@@ -114,6 +205,8 @@ boost::container::small_vector<std::shared_ptr<when_interface>, 8> callback_core
 }
 
 void callback_core::dispatch_when_waiters(const void* data) {
+    dispatch_once_waiters(data);
+
     if (when_waiters_count.load(std::memory_order_acquire) == 0) {
         return;
     }
@@ -241,6 +334,19 @@ void callback_core::abort_all_when_waiters() noexcept {
     for (const auto& node : pending_incoming) {
         node->on_callback_destroyed(exec);
     }
+
+    boost::container::small_vector<std::shared_ptr<once_interface>, 8> pending_once;
+    {
+        const std::scoped_lock once_lock{once_mtx};
+        once_waiters_destroyed = true;
+        pending_once = std::move(once_waiters);
+        once_waiters.clear();
+        once_waiters_count.store(0, std::memory_order_release);
+    }
+
+    for (const auto& node : pending_once) {
+        node->on_callback_destroyed(exec);
+    }
 }
 
 std::shared_ptr<const callback_snapshot> callback_core::rebuild_snapshot() {
@@ -277,6 +383,7 @@ bool callback_core::unregister(const callback_id id) {
 
     std::shared_ptr<callback_interface> to_destroy;
     std::shared_ptr<const callback_snapshot> old_snap;
+    bool found = false;
     {
         const std::scoped_lock lock{mtx};
         const auto it_user = std::ranges::find_if(user_callbacks, [id](const auto& e) {
@@ -286,27 +393,31 @@ bool callback_core::unregister(const callback_id id) {
             it_user->func->unregistered.store(true, std::memory_order_release);
             to_destroy = std::move(it_user->func);
             user_callbacks.erase(it_user);
+            found = true;
         } else {
             const auto it_sys = std::ranges::find_if(system_callbacks, [id](const auto& e) {
                 return e.id == id;
             });
-            if (it_sys == system_callbacks.end() || !it_sys->func) {
-                return false;
+            if (it_sys != system_callbacks.end() && it_sys->func) {
+                it_sys->func->unregistered.store(true, std::memory_order_release);
+                to_destroy = std::move(it_sys->func);
+                system_callbacks.erase(it_sys);
+                found = true;
             }
-            it_sys->func->unregistered.store(true, std::memory_order_release);
-            to_destroy = std::move(it_sys->func);
-            system_callbacks.erase(it_sys);
         }
 
-        try {
-            old_snap = rebuild_snapshot();
-        } catch (...) {
-            // Snapshot remains valid (unregistered flag skips the removed callback).
-            active_count.store(system_callbacks.size() + user_callbacks.size(), std::memory_order_release);
-            throw;
+        if (found) {
+            try {
+                old_snap = rebuild_snapshot();
+            } catch (...) {
+                // Snapshot remains valid (unregistered flag skips the removed callback).
+                active_count.store(system_callbacks.size() + user_callbacks.size(), std::memory_order_release);
+                throw;
+            }
         }
     }
-    return true;
+    if (found) return true;
+    return unregister_once(id);
 }
 
 callback_base::callback_base(ctx::io_context& ctx)
@@ -345,7 +456,7 @@ void callback_base::fire_sync_internal(
     std::shared_ptr<const callback_snapshot> snap, // NOLINT(performance-unnecessary-value-param)
     const void* data
 ) {
-    if (!snap && (!core || core->when_waiters_count.load(std::memory_order_acquire) == 0)) return;
+    if (!snap && (!core || !core->has_any_waiters())) return;
 
     if (snap) {
         for (const auto& entry_ptr : snap->system_callbacks) {
@@ -395,7 +506,7 @@ coro::awaitable<void> callback_base::fire_async_internal(
     std::shared_ptr<const callback_snapshot> snap,
     erased_event_data data_box
 ) {
-    if (!snap && (!core || core->when_waiters_count.load(std::memory_order_acquire) == 0)) co_return;
+    if (!snap && (!core || !core->has_any_waiters())) co_return;
 
     const void* const data = data_box.data;
     const auto current_ex = co_await boost::asio::this_coro::executor;
@@ -491,11 +602,11 @@ void callback_base::fire_payload_erased(
 ) {
     if (!core_) return;
     const auto active_c = core_->active_count.load(std::memory_order_acquire);
-    const auto waiters_c = core_->when_waiters_count.load(std::memory_order_acquire);
-    if (active_c == 0 && waiters_c == 0) return;
+    const auto has_waiters = core_->has_any_waiters();
+    if (active_c == 0 && !has_waiters) return;
 
     auto snap = active_c != 0 ? core_->get_snapshot() : nullptr;
-    if ((!snap || snap->empty()) && core_->when_waiters_count.load(std::memory_order_acquire) == 0) return;
+    if ((!snap || snap->empty()) && !core_->has_any_waiters()) return;
 
     auto* const bot_ptr = bot_ptr_.load(std::memory_order_relaxed);
 
@@ -526,8 +637,7 @@ void callback_base::fire_payload_erased(
 void callback_base::fire_registered_payload(std::string_view payload) {
     if (!core_) return;
     const auto active_c = core_->active_count.load(std::memory_order_acquire);
-    const auto waiters_c = core_->when_waiters_count.load(std::memory_order_acquire);
-    if (active_c == 0 && waiters_c == 0) return;
+    if (active_c == 0 && !core_->has_any_waiters()) return;
 
     const auto sync_fn = core_->payload_sync.load(std::memory_order_acquire);
     const auto parse_fn = core_->payload_parse.load(std::memory_order_acquire);
