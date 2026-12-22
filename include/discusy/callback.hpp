@@ -558,18 +558,12 @@ class Callback : private detail::callback_base {
             );
 
             try {
-                boost::asio::post(io_exec,
-                    boost::asio::bind_allocator(alloc, [self = this->shared_from_this(), ex = this->ex, alloc] mutable {
-                        boost::asio::dispatch(ex,
-                            boost::asio::bind_allocator(alloc, [self = std::move(self)] mutable {
-                                {
-                                    const std::scoped_lock lock{self->match_mtx};
-                                }
-                                when_node::complete(std::move(self), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
-                            })
-                        );
-                    })
-                );
+                discusy::asio::post_to_handler(this->ex, io_exec, alloc, [self = this->shared_from_this()] mutable {
+                    {
+                        const std::scoped_lock lock{self->match_mtx};
+                    }
+                    when_node::complete(std::move(self), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
+                });
             } catch (...) { // NOLINT(bugprone-empty-catch)
                 DISCUSY_LOG(log::level::error, log::category::callbacks, "When on_callback_destroyed post exception");
             }
@@ -630,21 +624,15 @@ class Callback : private detail::callback_base {
                     if (n->completed.exchange(true, std::memory_order_acq_rel)) return;
 
                     try {
-                        boost::asio::post(io_exec,
-                            boost::asio::bind_allocator(alloc, [n = std::move(n), ex, alloc, weak_core] mutable {
-                                boost::asio::dispatch(ex,
-                                    boost::asio::bind_allocator(alloc, [n = std::move(n), weak_core] mutable {
-                                        {
-                                            const std::scoped_lock lock{n->match_mtx};
-                                        }
-                                        if (const auto c = weak_core.lock()) {
-                                            c->clear_completed_waiter(n);
-                                        }
-                                        node_t::complete(std::move(n), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
-                                    })
-                                );
-                            })
-                        );
+                        discusy::asio::post_to_handler(ex, io_exec, alloc, [n = std::move(n), weak_core] mutable {
+                            {
+                                const std::scoped_lock lock{n->match_mtx};
+                            }
+                            if (const auto c = weak_core.lock()) {
+                                c->clear_completed_waiter(n);
+                            }
+                            node_t::complete(std::move(n), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
+                        });
                     } catch (...) { // NOLINT(bugprone-empty-catch)
                         DISCUSY_LOG(log::level::error, log::category::callbacks, "When cancellation post exception");
                     }
@@ -755,15 +743,9 @@ class Callback : private detail::callback_base {
             );
 
             try {
-                boost::asio::post(io_exec,
-                    boost::asio::bind_allocator(alloc, [self = this->shared_from_this(), ex = this->ex, alloc] mutable {
-                        boost::asio::dispatch(ex,
-                            boost::asio::bind_allocator(alloc, [self = std::move(self)] mutable {
-                                when_always_node::complete(std::move(self), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
-                            })
-                        );
-                    })
-                );
+                discusy::asio::post_to_handler(this->ex, io_exec, alloc, [self = this->shared_from_this()] mutable {
+                    when_always_node::complete(std::move(self), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
+                });
             } catch (...) { // NOLINT(bugprone-empty-catch)
                 DISCUSY_LOG(log::level::error, log::category::callbacks, "When on_callback_destroyed post exception");
             }
@@ -817,18 +799,12 @@ class Callback : private detail::callback_base {
                     if (n->completed.exchange(true, std::memory_order_acq_rel)) return;
 
                     try {
-                        boost::asio::post(io_exec,
-                            boost::asio::bind_allocator(alloc, [n = std::move(n), ex, alloc, weak_core] mutable {
-                                boost::asio::dispatch(ex,
-                                    boost::asio::bind_allocator(alloc, [n = std::move(n), weak_core] mutable {
-                                        if (const auto c = weak_core.lock()) {
-                                            c->clear_completed_once_waiter(n);
-                                        }
-                                        node_t::complete(std::move(n), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
-                                    })
-                                );
-                            })
-                        );
+                        discusy::asio::post_to_handler(ex, io_exec, alloc, [n = std::move(n), weak_core] mutable {
+                            if (const auto c = weak_core.lock()) {
+                                c->clear_completed_once_waiter(n);
+                            }
+                            node_t::complete(std::move(n), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
+                        });
                     } catch (...) { // NOLINT(bugprone-empty-catch)
                         DISCUSY_LOG(log::level::error, log::category::callbacks, "When cancellation post exception");
                     }
