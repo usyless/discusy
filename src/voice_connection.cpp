@@ -258,10 +258,16 @@ bool connection::set_opus_complexity(const int complexity) {
     return encoder_.set_complexity(complexity);
 }
 
-bool connection::set_opus_signal(const int signal) {
+bool connection::set_opus_signal(const opus_signal signal) {
     if (closed_.load(std::memory_order_acquire)) return false;
     const std::scoped_lock lock{encoder_mutex_};
     return encoder_.set_signal(signal);
+}
+
+bool connection::set_opus_force_channels(const opus_force_channels channels) {
+    if (closed_.load(std::memory_order_acquire)) return false;
+    const std::scoped_lock lock{encoder_mutex_};
+    return encoder_.set_force_channels(channels);
 }
 
 bool connection::reset_opus_state() noexcept {

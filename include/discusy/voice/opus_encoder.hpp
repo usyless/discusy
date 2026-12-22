@@ -18,19 +18,37 @@
 
 namespace discusy::voice {
 
+enum class opus_application : int {
+    voip = OPUS_APPLICATION_VOIP,
+    audio = OPUS_APPLICATION_AUDIO,
+    restricted_lowdelay = OPUS_APPLICATION_RESTRICTED_LOWDELAY,
+};
+
+enum class opus_signal : int {
+    automatic = OPUS_AUTO,
+    voice = OPUS_SIGNAL_VOICE,
+    music = OPUS_SIGNAL_MUSIC,
+};
+
+enum class opus_force_channels : int {
+    automatic = OPUS_AUTO,
+    mono = 1,
+    stereo = 2,
+};
+
 class opus_encoder {
 public:
     explicit opus_encoder(
         const std::uint32_t sampling_rate = DISCORD_SAMPLING_RATE,
         const std::uint32_t channels = DISCORD_CHANNELS,
-        const int application = OPUS_APPLICATION_AUDIO,
+        const opus_application application = opus_application::audio,
         const std::uint32_t bitrate = DEFAULT_OPUS_BITRATE
     ) : sampling_rate_{sampling_rate}, channels_{channels} {
         int opus_err = OPUS_OK;
         enc_ = opus_encoder_create(
             static_cast<opus_int32>(sampling_rate),
             static_cast<int>(channels),
-            application,
+            static_cast<int>(application),
             &opus_err
         );
 
@@ -99,10 +117,14 @@ public:
         return opus_encoder_ctl(enc_, OPUS_SET_COMPLEXITY(std::clamp(complexity, 0, 10))) == OPUS_OK;
     }
 
-    // OPUS_SIGNAL_MUSIC / OPUS_SIGNAL_VOICE / OPUS_AUTO
-    bool set_signal(const int signal) noexcept {
+    bool set_signal(const opus_signal signal) noexcept {
         if (enc_ == nullptr) return false;
-        return opus_encoder_ctl(enc_, OPUS_SET_SIGNAL(signal)) == OPUS_OK;
+        return opus_encoder_ctl(enc_, OPUS_SET_SIGNAL(static_cast<int>(signal))) == OPUS_OK;
+    }
+
+    bool set_force_channels(const opus_force_channels channels) noexcept {
+        if (enc_ == nullptr) return false;
+        return opus_encoder_ctl(enc_, OPUS_SET_FORCE_CHANNELS(static_cast<int>(channels))) == OPUS_OK;
     }
 
     template <typename... Request>

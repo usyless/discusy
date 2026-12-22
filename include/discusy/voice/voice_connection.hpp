@@ -317,8 +317,9 @@ public:
 
     bool set_opus_complexity(int complexity);
 
-    // OPUS_SIGNAL_MUSIC / OPUS_SIGNAL_VOICE / OPUS_AUTO
-    bool set_opus_signal(int signal);
+    bool set_opus_signal(opus_signal signal);
+
+    bool set_opus_force_channels(opus_force_channels channels);
 
     bool reset_opus_state() noexcept;
 

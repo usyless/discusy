@@ -347,7 +347,12 @@ TEST_CASE("Voice: connection receive filters are thread-safe", "[voice][receive]
     CHECK(conn->set_inband_fec(true));
     CHECK(conn->set_expected_packet_loss(5));
     CHECK(conn->set_opus_complexity(5));
-    CHECK(conn->set_opus_signal(OPUS_SIGNAL_VOICE));
+    CHECK(conn->set_opus_signal(discusy::voice::opus_signal::voice));
+    CHECK(conn->set_opus_signal(discusy::voice::opus_signal::music));
+    CHECK(conn->set_opus_signal(discusy::voice::opus_signal::automatic));
+    CHECK(conn->set_opus_force_channels(discusy::voice::opus_force_channels::stereo));
+    CHECK(conn->set_opus_force_channels(discusy::voice::opus_force_channels::mono));
+    CHECK(conn->set_opus_force_channels(discusy::voice::opus_force_channels::automatic));
 
     // Negative batch_duration and misaligned bytes must not throw or crash
     const std::array<std::uint8_t, 5> tiny_bytes{0, 1, 2, 3, 4};
