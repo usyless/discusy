@@ -590,6 +590,7 @@ TEST_CASE("Callback: once() sync fires exactly once with zero copy on default ex
         int value{0};
 
         CopyCounter() = default;
+        ~CopyCounter() = default;
         CopyCounter(std::shared_ptr<std::atomic<int>> c, int v) : copies{std::move(c)}, value{v} {}
         CopyCounter(const CopyCounter& other) : copies{other.copies}, value{other.value} {
             if (copies) copies->fetch_add(1, std::memory_order_relaxed);
@@ -602,7 +603,7 @@ TEST_CASE("Callback: once() sync fires exactly once with zero copy on default ex
     discusy::ctx::io_context ctx{1};
     discusy::Callback<CopyCounter> cb{ctx};
 
-    auto copies = std::make_shared<std::atomic<int>>(0);
+    const auto copies = std::make_shared<std::atomic<int>>(0);
     int call_count = 0;
     int received = 0;
 

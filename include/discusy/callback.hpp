@@ -80,6 +80,7 @@ struct callback_interface {
 
 template <typename F, typename T>
 concept callback_predicate =
+    !ctx::detail::is_known_token_v<F> &&
     std::invocable<std::decay_t<F>&, const T&> &&
     std::same_as<std::invoke_result_t<std::decay_t<F>&, const T&>, bool>;
 
@@ -918,7 +919,7 @@ class Callback : private detail::callback_base {
                 ctx::io_context::co_launch_detached(
                     [f = std::move(func), d = T(data)] mutable -> coro::awaitable<void> {
                         auto local_f = std::move(f);
-                        auto local_d = std::move(d);
+                        const auto local_d = std::move(d);
                         co_await std::invoke(local_f, local_d);
                         co_return;
                     },
