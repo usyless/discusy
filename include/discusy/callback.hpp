@@ -622,7 +622,7 @@ class Callback : private detail::callback_base {
 
             auto slot = boost::asio::get_associated_cancellation_slot(node->handler);
             if (slot.is_connected()) {
-                slot.assign([node_weak = std::weak_ptr<node_t>{node}, ex, alloc, weak_core](boost::asio::cancellation_type type) noexcept {
+                slot.assign([node_weak = std::weak_ptr<node_t>{node}, io_exec = executor, ex, alloc, weak_core](boost::asio::cancellation_type type) noexcept {
                     if (type == boost::asio::cancellation_type::none) return;
                     auto n = node_weak.lock();
                     if (!n) return;
@@ -630,15 +630,19 @@ class Callback : private detail::callback_base {
                     if (n->completed.exchange(true, std::memory_order_acq_rel)) return;
 
                     try {
-                        boost::asio::post(ex,
-                            boost::asio::bind_allocator(alloc, [n = std::move(n), weak_core] mutable {
-                                {
-                                    const std::scoped_lock lock{n->match_mtx};
-                                }
-                                if (const auto c = weak_core.lock()) {
-                                    c->clear_completed_waiter(n);
-                                }
-                                node_t::complete(std::move(n), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
+                        boost::asio::post(io_exec,
+                            boost::asio::bind_allocator(alloc, [n = std::move(n), ex, alloc, weak_core] mutable {
+                                boost::asio::dispatch(ex,
+                                    boost::asio::bind_allocator(alloc, [n = std::move(n), weak_core] mutable {
+                                        {
+                                            const std::scoped_lock lock{n->match_mtx};
+                                        }
+                                        if (const auto c = weak_core.lock()) {
+                                            c->clear_completed_waiter(n);
+                                        }
+                                        node_t::complete(std::move(n), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
+                                    })
+                                );
                             })
                         );
                     } catch (...) { // NOLINT(bugprone-empty-catch)
@@ -805,7 +809,7 @@ class Callback : private detail::callback_base {
 
             auto slot = boost::asio::get_associated_cancellation_slot(node->handler);
             if (slot.is_connected()) {
-                slot.assign([node_weak = std::weak_ptr<node_t>{node}, ex, alloc, weak_core](boost::asio::cancellation_type type) noexcept {
+                slot.assign([node_weak = std::weak_ptr<node_t>{node}, io_exec = executor, ex, alloc, weak_core](boost::asio::cancellation_type type) noexcept {
                     if (type == boost::asio::cancellation_type::none) return;
                     auto n = node_weak.lock();
                     if (!n) return;
@@ -813,12 +817,16 @@ class Callback : private detail::callback_base {
                     if (n->completed.exchange(true, std::memory_order_acq_rel)) return;
 
                     try {
-                        boost::asio::post(ex,
-                            boost::asio::bind_allocator(alloc, [n = std::move(n), weak_core] mutable {
-                                if (const auto c = weak_core.lock()) {
-                                    c->clear_completed_once_waiter(n);
-                                }
-                                node_t::complete(std::move(n), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
+                        boost::asio::post(io_exec,
+                            boost::asio::bind_allocator(alloc, [n = std::move(n), ex, alloc, weak_core] mutable {
+                                boost::asio::dispatch(ex,
+                                    boost::asio::bind_allocator(alloc, [n = std::move(n), weak_core] mutable {
+                                        if (const auto c = weak_core.lock()) {
+                                            c->clear_completed_once_waiter(n);
+                                        }
+                                        node_t::complete(std::move(n), boost::asio::error::make_error_code(boost::asio::error::operation_aborted));
+                                    })
+                                );
                             })
                         );
                     } catch (...) { // NOLINT(bugprone-empty-catch)
