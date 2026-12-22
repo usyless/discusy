@@ -44,15 +44,15 @@ inline void nonce(std::span<char, 32> str) noexcept {
 
 class Random64 {
 private:
-    uint64_t state;
+    std::uint64_t state;
 public:
-    constexpr explicit Random64(uint64_t seed) noexcept : state(seed) {}
+    constexpr explicit Random64(std::uint64_t seed) noexcept : state(seed) {}
 
-    [[nodiscard]] constexpr int64_t next() noexcept {
-        uint64_t z = (state += 0x9e3779b97f4a7c15ULL);
+    [[nodiscard]] constexpr std::uint64_t next() noexcept {
+        std::uint64_t z = (state += 0x9e3779b97f4a7c15ULL);
         z = (z ^ (z >> 30U)) * 0xbf58476d1ce4e5b9ULL;
         z = (z ^ (z >> 27U)) * 0x94d049bb133111ebULL;
-        return static_cast<int64_t>(z ^ (z >> 31U));
+        return z ^ (z >> 31U);
     }
 };
 
