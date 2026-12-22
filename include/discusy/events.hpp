@@ -7154,3 +7154,22 @@ GEN_IR_COMPONENT_ETF(discusy::components::label_child_interaction_response, LABE
 #pragma pop_macro("DISCUSY_X")
 #undef DISCUSY_D
 #pragma pop_macro("DISCUSY_D")
+
+// Break recursive glz::to<glz::JSON, T>::can_error evaluation for self/mutually-referential shared_ptr types (Glaze v9.1.0+).
+#define DISCUSY_GLAZE_RECURSIVE_SHARED_PTR(type_name)                                                    \
+    template <>                                                                                          \
+    struct glz::to<glz::JSON, std::shared_ptr<type_name>> {                                              \
+        static constexpr bool can_error = true;                                                          \
+        template <auto Opts>                                                                             \
+        GLZ_ALWAYS_INLINE static void op(auto&& value, glz::is_context auto&& ctx, auto&& b, auto& ix) { \
+            if (value) {                                                                                 \
+                glz::serialize<glz::JSON>::op<glz::write_unchecked_off<Opts>()>(*value, ctx, b, ix);     \
+            } else {                                                                                     \
+                glz::dump<not glz::check_write_unchecked(Opts)>("null", b, ix);                          \
+            }                                                                                            \
+        }                                                                                                \
+    };
+
+DISCUSY_GLAZE_RECURSIVE_SHARED_PTR(discusy::guild::guild_member)
+DISCUSY_GLAZE_RECURSIVE_SHARED_PTR(discusy::message::message)
+#undef DISCUSY_GLAZE_RECURSIVE_SHARED_PTR
