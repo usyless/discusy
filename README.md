@@ -1,4 +1,4 @@
-# discusy
+<h1 align="center"><a href="#"><img src="https://github.com/usyless/discusy/blob/main/assets/icon.svg?raw=true" width="160" height="160" alt="logo"></a><br>discusy</h1>
 
 A modern, high-performance and stable C++23 Discord bot library built around **Boost.Asio** for its networking, asynchronous model and coroutine support.
 
