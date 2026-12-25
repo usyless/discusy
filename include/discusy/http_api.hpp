@@ -2290,7 +2290,7 @@ public:
         const discusy::snowflake webhook_id, const std::string_view webhook_token
     )
 
-    // only returns a message when wait is set to true in the query
+    // only returns a message when wait is set to true in the query, or when files are attached / an interaction token is used
     // https://docs.discord.com/developers/resources/webhook#execute-webhook
     DISCUSY_API_MULTIPART_JSON_BODY(
         execute_webhook,

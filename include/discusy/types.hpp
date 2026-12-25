@@ -839,7 +839,7 @@ DISCUSY_CDN_TRAITS(user_avatar,                 1, cdn::FMT_ANIMATED, true,  tru
 DISCUSY_CDN_TRAITS(user_banner,                 1, cdn::FMT_ANIMATED, true,  true, "banners/", "/")
 DISCUSY_CDN_TRAITS(guild_member_avatar,         2, cdn::FMT_ANIMATED, true,  true, "guilds/", "/users/", "/avatars/")
 DISCUSY_CDN_TRAITS(guild_member_banner,         2, cdn::FMT_ANIMATED, true,  true, "guilds/", "/users/", "/banners/")
-DISCUSY_CDN_TRAITS(avatar_decoration,           0, cdn::FMT_PNG,      false, true, "avatar-decoration-presets/")
+DISCUSY_CDN_TRAITS(avatar_decoration,           0, cdn::FMT_STATIC,   false, true, "avatar-decoration-presets/")
 DISCUSY_CDN_TRAITS(application_icon,            1, cdn::FMT_STATIC,   false, true, "app-icons/", "/")
 DISCUSY_CDN_TRAITS(application_cover,           1, cdn::FMT_STATIC,   false, true, "app-icons/", "/")
 DISCUSY_CDN_TRAITS(team_icon,                   1, cdn::FMT_STATIC,   false, true, "team-icons/", "/")
